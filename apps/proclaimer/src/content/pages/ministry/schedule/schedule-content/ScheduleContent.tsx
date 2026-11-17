@@ -61,7 +61,7 @@ export const ScheduleContent: React.FC = () => {
                     <Fragment key={id}>
                       <IonRow>
                         <IonCol size="2" className="ion-no-padding">
-                          <>{formatTime(start_time.slice(0, 5))}</>
+                          <>{formatTime(start_time.slice(0, 5), false)}</>
                         </IonCol>
                         <IonCol size="auto" className="ion-no-padding">
                           <>{location}</>
