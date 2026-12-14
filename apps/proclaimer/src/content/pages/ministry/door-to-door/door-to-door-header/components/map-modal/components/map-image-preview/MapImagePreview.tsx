@@ -1,8 +1,10 @@
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { IonButton, IonIcon } from "@ionic/react";
 import { close } from "ionicons/icons";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
+import { useMapImage } from "@amodeo/proclaimer/feature/territory";
 
 interface Props {
   url: string;
@@ -10,6 +12,14 @@ interface Props {
 }
 
 export function MapImagePreview({ url, on_dismiss }: Props) {
+  const { src, error } = useMapImage(url);
+  const [failedSource, setFailedSource] = useState<string | null>(null);
+  const imageError = error || (src !== null && failedSource === src);
+
+  useEffect(() => {
+    setFailedSource(null);
+  }, [src]);
+
   return createPortal(
     <div
       style={{
@@ -54,7 +64,20 @@ export function MapImagePreview({ url, on_dismiss }: Props) {
             wrapperStyle={{ height: "100%", width: "100%" }}
             contentStyle={{ height: "100%", width: "100%" }}
           >
-            <img src={url} alt="" style={{ height: "100%", width: "100%", objectFit: "contain" }} />
+            {src && !imageError ? (
+              <img
+                src={src}
+                alt=""
+                onError={() => setFailedSource(src)}
+                style={{ height: "100%", width: "100%", objectFit: "contain" }}
+              />
+            ) : (
+              <p role={imageError ? "alert" : "status"}>
+                {imageError
+                  ? "Unable to load map image. Close and reopen to retry."
+                  : "Loading map image…"}
+              </p>
+            )}
           </TransformComponent>
         </TransformWrapper>
       </div>

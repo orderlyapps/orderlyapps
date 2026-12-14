@@ -1,4 +1,5 @@
 export { mapCollection } from "./collections/map.ts";
+export { useMapImage } from "./use-map-image.ts";
 export { mapCheckoutMapCollection } from "./collections/map-checkout-map.ts";
 export { mapCheckoutPublisherCollection } from "./collections/map-checkout-publisher.ts";
 export { mapLogCollection } from "./collections/map-log.ts";
