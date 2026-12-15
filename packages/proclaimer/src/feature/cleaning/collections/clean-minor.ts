@@ -5,6 +5,7 @@ import { cleanMinorSchema } from "../schemas/clean-minor.js";
 import { makeCompositeKey } from "../../../database/util/composite-key.js";
 import { persistence } from "../../../database/supabase/persistence.js";
 import { getQueryClient, getSupabase } from "../../../database/supabase/context.js";
+import { recentWeeksCutoff } from "../../../database/supabase/recent-weeks-cutoff.js";
 
 const queryClient = getQueryClient();
 const supabase = getSupabase();
@@ -16,7 +17,10 @@ const baseOptions = queryCollectionOptions({
   schema: cleanMinorSchema,
   getKey: (row) => makeCompositeKey(row.week_id, row.congregation_id),
   queryFn: async () => {
-    const { data, error } = await supabase.from("clean_minor").select("*");
+    const { data, error } = await supabase
+      .from("clean_minor")
+      .select("*")
+      .gte("week_id", recentWeeksCutoff());
     if (error) throw error;
     return data ?? [];
   },
