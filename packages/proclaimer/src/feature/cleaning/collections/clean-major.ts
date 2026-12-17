@@ -5,7 +5,7 @@ import { cleanMajorSchema } from "../schemas/clean-major.js";
 import { makeCompositeKey } from "../../../database/util/composite-key.js";
 import { persistence } from "../../../database/supabase/persistence.js";
 import { getQueryClient, getSupabase } from "../../../database/supabase/context.js";
-import { recentWeeksCutoff } from "../../../database/supabase/recent-weeks-cutoff.js";
+import { fetchCleaningEntries } from "./fetch-cleaning-entries.js";
 
 const queryClient = getQueryClient();
 const supabase = getSupabase();
@@ -16,14 +16,7 @@ const baseOptions = queryCollectionOptions({
   queryClient,
   schema: cleanMajorSchema,
   getKey: (row) => makeCompositeKey(row.week_id, row.congregation_id),
-  queryFn: async () => {
-    const { data, error } = await supabase
-      .from("clean_major")
-      .select("*")
-      .gte("week_id", recentWeeksCutoff());
-    if (error) throw error;
-    return data ?? [];
-  },
+  queryFn: () => fetchCleaningEntries("clean_major"),
   onInsert: async ({ transaction }) => {
     const rows = transaction.mutations.map((mutation) => mutation.modified);
     const { error } = await supabase.from("clean_major").insert(rows);
