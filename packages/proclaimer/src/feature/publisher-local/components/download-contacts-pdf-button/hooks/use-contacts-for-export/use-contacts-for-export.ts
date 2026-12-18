@@ -96,10 +96,16 @@ export function useContactsForExport() {
       .filter(
         (publisher) =>
           !publisher.archived_at &&
-          publisher.type !== "inactive" &&
-          publisher.type !== "speaker" &&
-          publisher.type !== "associate" &&
-          publisher.type !== "removed",
+          (publisher.standing === "unbaptised_publisher" ||
+            (
+              [
+                "publisher",
+                "regular_pioneer",
+                "continuous_auxiliary",
+                "special_pioneer",
+                "circuit_overseer",
+              ] as Publisher["type"][]
+            ).includes(publisher.type)),
       )
       .sort((a, b) => {
         // Sort by last_name, then display_name, then first_name
