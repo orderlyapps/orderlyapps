@@ -18,6 +18,11 @@ ion-content.content-wide {
   --content-max-width: 1200px;
 }
 
+/* Removes the side gutter while keeping safe-area insets. */
+ion-content.no-gutter {
+  --content-gutter: 0;
+}
+
 /* Full-bleed content (maps, fullscreen canvases). */
 ion-content.content-full::part(scroll),
 ion-content#fullscreen::part(scroll) {

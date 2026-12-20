@@ -77,7 +77,7 @@ export function MeetingItemRow({
       lines={is_last ? "none" : "inset"}
       style={{ "--min-height": "46px" }}
       button={href !== undefined}
-      detail={href !== undefined}
+      detail={false}
       routerLink={href}
     >
       <div slot="start" style={{ width: 26, display: "flex", justifyContent: "center" }}>

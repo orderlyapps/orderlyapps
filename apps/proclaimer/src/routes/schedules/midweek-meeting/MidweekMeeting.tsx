@@ -60,7 +60,7 @@ function MidweekMeetingPage() {
           )}
         </IonToolbar>
       </IonHeader>
-      <IonContent className="remove-top-padding">
+      <IonContent className="remove-top-padding no-gutter">
         <MidweekSchedule week_id={week_id} base_path="/schedules/midweek-meeting" />
         <MidweekAssignmentsDisplay week_id={week_id} />
         <MidweekAttendantsDisplay week_id={week_id} />
