@@ -1,5 +1,5 @@
-import { IonIcon, IonItem, IonLabel } from "@ionic/react";
-import { musicalNotesOutline, personOutline } from "ionicons/icons";
+import { IonButton, IonIcon, IonItem, IonLabel } from "@ionic/react";
+import { chatboxOutline, musicalNotesOutline, personOutline } from "ionicons/icons";
 import type { IonicColor } from "../../../../../../../ui/types/ionic-color.ts";
 import type { MeetingItemKind, MeetingProgramItem } from "../../types.ts";
 import { SECTION_COLOR_VARS } from "../section-header/SectionHeader.tsx";
@@ -52,12 +52,20 @@ const ITEM_ICON: Partial<Record<MeetingItemKind, string>> = {
   song: musicalNotesOutline,
 };
 
+export interface MeetingItemMessageAction {
+  /** Link opened when the button is tapped, e.g. a prefilled `sms:` URI. */
+  href: string;
+  /** Accessible label, e.g. "Message Cher Fisher". */
+  label: string;
+}
+
 export function MeetingItemRow({
   item,
   color,
   is_last,
   href,
   current_publisher_id,
+  message_action,
 }: {
   item: MeetingProgramItem;
   color: IonicColor;
@@ -66,6 +74,8 @@ export function MeetingItemRow({
   href?: string;
   /** Publisher id of the signed-in user; their assigned names render highlighted. */
   current_publisher_id?: string;
+  /** When set, renders a trailing icon button (e.g. to message the assignee). */
+  message_action?: MeetingItemMessageAction;
 }) {
   const colorVar = SECTION_COLOR_VARS[color] ?? SECTION_COLOR_VARS.medium;
   const icon = ITEM_ICON[item.kind];
@@ -150,6 +160,17 @@ export function MeetingItemRow({
           <AssigneeLine text="—" muted />
         )}
       </IonLabel>
+      {message_action && (
+        <IonButton
+          slot="end"
+          fill="clear"
+          href={message_action.href}
+          aria-label={message_action.label}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <IonIcon icon={chatboxOutline} style={{ fontSize: 24 }} />
+        </IonButton>
+      )}
     </IonItem>
   );
 }

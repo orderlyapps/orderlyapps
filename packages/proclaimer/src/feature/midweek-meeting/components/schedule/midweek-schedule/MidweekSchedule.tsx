@@ -14,6 +14,12 @@ import type { MidweekMeetingAssignment } from "../../../schemas/midweek-meeting-
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import type { MidweekScheduleProps } from "./types.ts";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
+import { usePublisherPhoneLookup } from "@amodeo/proclaimer/feature/publisher-local";
+import {
+  buildChairmanAssignmentMessages,
+  isUserMidweekChairman,
+  smsUriWithBody,
+} from "../../../utils/assignment-messages.ts";
 import { CircuitVisitBanner } from "./components/event-banners/circuit-visit-banner/CircuitVisitBanner.tsx";
 import { CircuitAssemblyBanner } from "./components/event-banners/circuit-assembly-banner/CircuitAssemblyBanner.tsx";
 import { ConventionBanner } from "./components/event-banners/convention-banner/ConventionBanner.tsx";
@@ -84,6 +90,19 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
     circuit_visit,
   });
 
+  const phone_lookup = usePublisherPhoneLookup();
+  const is_chairman = isUserMidweekChairman(assignments ?? [], week_id, publisher?.id);
+  const assignment_messages = is_chairman
+    ? buildChairmanAssignmentMessages({
+        program,
+        week_id,
+        assignments,
+        publishers: publishers as Publisher[] | undefined,
+        phone_lookup,
+        current_publisher_id: publisher?.id,
+      })
+    : undefined;
+
   const is_loading =
     allMeetingData === undefined ||
     allAssignments === undefined ||
@@ -107,11 +126,7 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
             !next_assembly_loading &&
             !next_convention_loading &&
             publisher?.id &&
-            assignments?.some(
-              (assignment) =>
-                assignment.assignment_id === "chairman_1" &&
-                assignment.participant_id === publisher.id,
-            ) && (
+            is_chairman && (
               <OutlineExportButton
                 week_id={week_id}
                 program={program}
@@ -135,19 +150,31 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
                   <div key={block.label ?? blockIndex}>
                     {block.label && <BlockLabel label={block.label} />}
                     <IonList inset lines="none" style={{ marginTop: 4 }}>
-                      {items.map((item, itemIndex) => (
-                        <MeetingItemRow
-                          key={item.id}
-                          item={{ ...item, subtitle: undefined }}
-                          color={section.color}
-                          is_last={itemIndex === items.length - 1}
-                          href={
-                            can_edit && !item.is_read_only && ASSIGNMENT_IDS.has(item.id)
-                              ? `${base_path}/${week_id}/assignment/${item.id}`
-                              : undefined
-                          }
-                        />
-                      ))}
+                      {items.map((item, itemIndex) => {
+                        const message = assignment_messages?.get(item.id);
+                        return (
+                          <MeetingItemRow
+                            key={item.id}
+                            item={{ ...item, subtitle: undefined }}
+                            color={section.color}
+                            is_last={itemIndex === items.length - 1}
+                            href={
+                              can_edit && !item.is_read_only && ASSIGNMENT_IDS.has(item.id)
+                                ? `${base_path}/${week_id}/assignment/${item.id}`
+                                : undefined
+                            }
+                            current_publisher_id={publisher?.id}
+                            message_action={
+                              message
+                                ? {
+                                    href: smsUriWithBody(message.phone, message.body),
+                                    label: `Message ${message.name}`,
+                                  }
+                                : undefined
+                            }
+                          />
+                        );
+                      })}
                     </IonList>
                   </div>
                 );
