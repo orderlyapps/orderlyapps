@@ -6,16 +6,38 @@ import {
   IonTitle,
   IonButtons,
   IonBackButton,
+  IonButton,
+  IonIcon,
 } from "@ionic/react";
+import { schoolOutline } from "ionicons/icons";
 import { useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
-import { MidweekSchedule } from "@amodeo/proclaimer/feature/midweek-meeting";
+import {
+  MidweekSchedule,
+  useCircuitVisitEvent,
+  useCircuitAssemblyEvent,
+  useConventionEvent,
+} from "@amodeo/proclaimer/feature/midweek-meeting";
 import { MidweekAssignmentsDisplay, MidweekAttendantsDisplay } from "@amodeo/proclaimer/feature/av";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 
 function MidweekMeetingPage() {
   const match = useRouteMatch<{ week_id?: string }>();
   const week_id =
     match?.params.week_id ?? format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
+
+  const permissions = usePermissions();
+  const can_manage_midweek =
+    permissions.has_midweek_meeting_overseer ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
+
+  const { event: circuit_visit_event } = useCircuitVisitEvent(week_id);
+  const { event: circuit_assembly_event } = useCircuitAssemblyEvent(week_id);
+  const { event: convention_event } = useConventionEvent(week_id);
+  const meeting_replaced = Boolean(
+    circuit_visit_event || circuit_assembly_event || convention_event,
+  );
 
   return (
     <IonPage>
@@ -25,6 +47,17 @@ function MidweekMeetingPage() {
             <IonBackButton />
           </IonButtons>
           <IonTitle>Midweek Meeting</IonTitle>
+          {can_manage_midweek && !meeting_replaced && (
+            <IonButtons slot="end">
+              <IonButton
+                fill="clear"
+                aria-label="Add Second School"
+                routerLink={`/schedules/midweek-meeting/${week_id}/assignment/chairman_2`}
+              >
+                <IonIcon icon={schoolOutline} slot="icon-only" />
+              </IonButton>
+            </IonButtons>
+          )}
         </IonToolbar>
       </IonHeader>
       <IonContent className="remove-top-padding">

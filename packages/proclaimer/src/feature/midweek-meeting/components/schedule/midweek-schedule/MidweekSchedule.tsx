@@ -1,7 +1,6 @@
 import { useLiveQuery } from "@tanstack/react-db";
 import { WeekNavigation } from "@amodeo/proclaimer/ui/components/navigation/week-navigation/WeekNavigation";
 import { IonList, IonText } from "@ionic/react";
-import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
 import { midweekMeetingDataCollection } from "../../../collections/midweek-meeting-data.ts";
 import { midweekMeetingAssignmentCollection } from "../../../collections/midweek-meeting-assignment.ts";
 import { midweekMeetingAssignmentIds } from "../../../schemas/midweek-meeting-assignment.ts";
@@ -10,7 +9,6 @@ import type { MidweekMeetingData } from "../../../schemas/midweek-meeting-data.t
 import type { MidweekMeetingAssignment } from "../../../schemas/midweek-meeting-assignment.ts";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import type { MidweekScheduleProps } from "./types.ts";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { CircuitVisitBanner } from "./components/event-banners/circuit-visit-banner/CircuitVisitBanner.tsx";
 import { CircuitAssemblyBanner } from "./components/event-banners/circuit-assembly-banner/CircuitAssemblyBanner.tsx";
@@ -23,13 +21,15 @@ import { buildMeetingProgram } from "../../../utils/build-meeting-program.ts";
 import { useCircuitVisitEvent } from "../../../hooks/use-circuit-visit-event.ts";
 import { useCircuitAssemblyEvent } from "../../../hooks/use-circuit-assembly-event.ts";
 import { useConventionEvent } from "../../../hooks/use-convention-event.ts";
-import { hasAssignment } from "../../../utils/has-assignment.ts";
 
 const ASSIGNMENT_IDS: ReadonlySet<string> = new Set(midweekMeetingAssignmentIds);
 
 export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
   const permissions = usePermissions();
-  const can_edit = permissions.has_midweek_meeting_overseer;
+  const can_edit =
+    permissions.has_midweek_meeting_overseer ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
 
   const { data: allMeetingData } = useLiveQuery((q) =>
     q.from({ mmd: midweekMeetingDataCollection }),
@@ -48,8 +48,6 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
   const assignments = (allAssignments as MidweekMeetingAssignment[] | undefined)?.filter(
     (a) => a.week_id === week_id,
   );
-
-  const show_school_2 = hasAssignment(assignments, "chairman_2");
 
   const { event: circuit_visit_event, is_loading: events_loading } = useCircuitVisitEvent(week_id);
   const { event: circuit_assembly_event } = useCircuitAssemblyEvent(week_id);
@@ -126,15 +124,6 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
                 <p>No meeting information for this week yet.</p>
               </IonText>
             </div>
-          )}
-          {!show_school_2 && can_edit && !circuit_visit_event && (
-            <IonList inset>
-              <Space />
-              <TextButton
-                label="Add Second School"
-                routerLink={`${base_path}/${week_id}/assignment/chairman_2`}
-              />
-            </IonList>
           )}
         </>
       )}
