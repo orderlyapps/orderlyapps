@@ -1,20 +1,23 @@
 import { and, eq, inArray, useLiveQuery } from "@tanstack/react-db";
+import { IonList } from "@ionic/react";
 import { avAssignmentCollection } from "../../collections/av-assignment.ts";
-import { midweekAVAssignmentIDs, avAssignmentLabels } from "../../schemas/av-assignment.ts";
-import { publisherCollection } from "@amodeo/proclaimer/feature/publisher";
-import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
+import { avAssignmentLabels, type AvAssignmentID } from "../../schemas/av-assignment.ts";
+import { publisherCollection, getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
-import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
+import { MeetingItemRow } from "../../../midweek-meeting/components/schedule/midweek-schedule/components/meeting-item-row/MeetingItemRow.tsx";
+import { SectionHeader } from "../../../midweek-meeting/components/schedule/midweek-schedule/components/section-header/SectionHeader.tsx";
 
-type MidweekAssignmentsDisplayProps = {
+export function MidweekAvSection({
+  week_id,
+  title,
+  assignment_ids,
+}: {
   week_id: string;
-};
-
-export function MidweekAssignmentsDisplay({ week_id }: MidweekAssignmentsDisplayProps) {
-  const congregation = useStoredCongregation();
-  const congregationId = congregation?.id;
-
-  const { data: avAssignments } = useLiveQuery(
+  title: string;
+  assignment_ids: AvAssignmentID[];
+}) {
+  const congregation_id = useStoredCongregation()?.id;
+  const { data: assignments } = useLiveQuery(
     (q) =>
       q
         .from({ av: avAssignmentCollection })
@@ -22,50 +25,70 @@ export function MidweekAssignmentsDisplay({ week_id }: MidweekAssignmentsDisplay
         .where(({ av }) =>
           and(
             eq(av.week_id, week_id),
-            eq(av.congregation_id, congregationId ?? ""),
-            inArray(av.assignment_id, [...midweekAVAssignmentIDs]),
+            eq(av.congregation_id, congregation_id ?? ""),
+            inArray(av.assignment_id, assignment_ids),
           ),
         )
         .select(({ av, p }) => ({
-          assignmentId: av.assignment_id,
-          participantId: av.participant_id,
+          assignment_id: av.assignment_id,
+          participant_id: av.participant_id,
           first_name: p?.first_name,
           last_name: p?.last_name,
           display_name: p?.display_name,
         })),
-    [week_id, congregationId],
+    [week_id, congregation_id, assignment_ids],
   );
+
+  if (!assignments?.length) return null;
 
   return (
     <>
-      {avAssignments && avAssignments.length > 0 ? (
-        avAssignments.map((assignment) => {
-          const participantName =
-            assignment?.first_name && assignment?.last_name
+      <SectionHeader title={title} color="medium" />
+      <IonList inset lines="none" style={{ marginTop: 4 }}>
+        {assignment_ids.map((id, index) => {
+          const assignment = assignments.find((assignment) => assignment.assignment_id === id);
+          const microphone_number = id.match(/^microphone_(\d)_/)?.[1];
+          const assignee =
+            assignment?.first_name && assignment.last_name
               ? getPublisherDisplayName({
                   first_name: assignment.first_name,
                   last_name: assignment.last_name,
                   display_name: assignment.display_name,
                 })
-              : "Unassigned";
-
+              : undefined;
           return (
-            <div key={assignment.assignmentId}>
-              <LabelValueItem
-                label={avAssignmentLabels[assignment.assignmentId] || assignment.assignmentId}
-                label_color="primary"
-                value={participantName}
-              />
-            </div>
+            <MeetingItemRow
+              key={id}
+              item={{
+                id,
+                kind: "role",
+                title: microphone_number
+                  ? `Microphone ${microphone_number}`
+                  : avAssignmentLabels[id],
+                assignee,
+                assignee_publisher_id: assignment?.participant_id,
+              }}
+              color="medium"
+              is_last={index === assignment_ids.length - 1}
+            />
           );
-        })
-      ) : (
-        <LabelValueItem
-          label="Midweek AV Assignments"
-          value="No AV assignments for this week"
-          value_color="medium"
-        />
-      )}
+        })}
+      </IonList>
     </>
+  );
+}
+
+const AUDIO_VIDEO_IDS: AvAssignmentID[] = [
+  "audio_midweek",
+  "video_midweek",
+  "platform_midweek",
+  "zoom_midweek",
+  "microphone_1_midweek",
+  "microphone_2_midweek",
+];
+
+export function MidweekAssignmentsDisplay({ week_id }: { week_id: string }) {
+  return (
+    <MidweekAvSection week_id={week_id} title="Audio & Video" assignment_ids={AUDIO_VIDEO_IDS} />
   );
 }

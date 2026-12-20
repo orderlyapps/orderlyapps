@@ -26,7 +26,7 @@ function AvSchedulePage() {
           <IonTitle>AV Schedule</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="content-wide remove-top-padding">
+      <IonContent className="remove-top-padding">
         <AvSchedule week_id={week_id} base_path="/home/av-overseer/schedule" />
       </IonContent>
     </IonPage>

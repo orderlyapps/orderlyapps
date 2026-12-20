@@ -6,13 +6,11 @@ import {
   IonTitle,
   IonButtons,
   IonBackButton,
-  IonList,
 } from "@ionic/react";
 import { useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
 import { MidweekSchedule } from "@amodeo/proclaimer/feature/midweek-meeting";
 import { MidweekAssignmentsDisplay, MidweekAttendantsDisplay } from "@amodeo/proclaimer/feature/av";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 
 function MidweekMeetingPage() {
   const match = useRouteMatch<{ week_id?: string }>();
@@ -31,12 +29,8 @@ function MidweekMeetingPage() {
       </IonHeader>
       <IonContent className="remove-top-padding">
         <MidweekSchedule week_id={week_id} base_path="/schedules/midweek-meeting" />
-        <IonList inset>
-          <Space />
-          <MidweekAssignmentsDisplay week_id={week_id} />
-          <Space />
-          <MidweekAttendantsDisplay week_id={week_id} />
-        </IonList>
+        <MidweekAssignmentsDisplay week_id={week_id} />
+        <MidweekAttendantsDisplay week_id={week_id} />
       </IonContent>
     </IonPage>
   );

@@ -1,5 +1,5 @@
 import { useLiveQuery } from "@tanstack/react-db";
-import { IonCol, IonGrid, IonList, IonRow } from "@ionic/react";
+import { IonList } from "@ionic/react";
 import { WeekNavigation } from "@amodeo/proclaimer/ui/components/navigation/week-navigation/WeekNavigation";
 import { Spinner } from "@amodeo/proclaimer/ui/components/display/spinner/Spinner";
 import { avAssignmentCollection } from "../../collections/av-assignment.ts";
@@ -8,7 +8,7 @@ import type { AvAssignment } from "../../schemas/av-assignment.ts";
 import { getStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import { getAvAssignmentRows } from "../../utils/get-av-assignment-rows.ts";
 import { AvAssignmentCard } from "./av-assignment-card/AvAssignmentCard.tsx";
-import type { AvAssignmentGroup } from "../../utils/types.ts";
+import { SectionHeader } from "../../../midweek-meeting/components/schedule/midweek-schedule/components/section-header/SectionHeader.tsx";
 
 export interface AvScheduleProps {
   week_id: string;
@@ -37,35 +37,36 @@ export function AvSchedule({ week_id, base_path }: AvScheduleProps) {
 
   const rows = getAvAssignmentRows(week_id, base_path, assignments, publishers);
 
-  const starts_new_row = (row: AvAssignmentGroup) =>
-    row.is_header || row.id.startsWith("video") || row.id.startsWith("entrance");
-
-  const groups = rows.reduce<AvAssignmentGroup[][]>((groups, row) => {
-    const last = groups[groups.length - 1];
-    if (!last || starts_new_row(row)) {
-      groups.push([row]);
-    } else {
-      last.push(row);
-    }
-    return groups;
-  }, []);
+  const sections = (["midweek", "weekend"] as const).flatMap((meeting) =>
+    [
+      {
+        title: "Audio & Video",
+        roles: ["audio", "video", "platform", "zoom", "microphone_1", "microphone_2"],
+      },
+      { title: "Attendants", roles: ["entrance", "auditorium"] },
+    ].map(({ title, roles }) => ({
+      id: `${meeting}-${title}`,
+      title: `${meeting === "midweek" ? "Midweek" : "Weekend"} ${title}`,
+      rows: roles.flatMap((role) => {
+        const row = rows.find((row) => row.id === `${role}_${meeting}`);
+        return row ? [row] : [];
+      }),
+    })),
+  );
 
   return (
     <>
       <WeekNavigation week_id={week_id} />
-      <IonList inset>
-        <IonGrid>
-          {groups.map((group) => (
-            <IonRow key={group[0].id}>
-              {group.map((row) => (
-                <IonCol key={row.id} size="12" sizeMd="6" sizeLg="4" sizeXl="3">
-                  <AvAssignmentCard {...row} />
-                </IonCol>
-              ))}
-            </IonRow>
-          ))}
-        </IonGrid>
-      </IonList>
+      {sections.map((section) => (
+        <div key={section.id}>
+          <SectionHeader title={section.title} color="medium" />
+          <IonList inset lines="none" style={{ marginTop: 4 }}>
+            {section.rows.map((row, index) => (
+              <AvAssignmentCard key={row.id} {...row} is_last={index === section.rows.length - 1} />
+            ))}
+          </IonList>
+        </div>
+      ))}
     </>
   );
 }

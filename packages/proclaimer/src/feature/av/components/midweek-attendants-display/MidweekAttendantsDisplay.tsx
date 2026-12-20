@@ -1,71 +1,8 @@
-import { and, eq, inArray, useLiveQuery } from "@tanstack/react-db";
-import { avAssignmentCollection } from "../../collections/av-assignment.ts";
-import { midweekAttendantAssignmentIDs, avAssignmentLabels } from "../../schemas/av-assignment.ts";
-import { publisherCollection } from "@amodeo/proclaimer/feature/publisher";
-import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
-import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
-import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
+import type { AvAssignmentID } from "../../schemas/av-assignment.ts";
+import { MidweekAvSection } from "../midweek-assignments-display/MidweekAssignmentsDisplay.tsx";
 
-type MidweekAttendantsDisplayProps = {
-  week_id: string;
-};
+const ATTENDANT_IDS: AvAssignmentID[] = ["entrance_midweek", "auditorium_midweek"];
 
-export function MidweekAttendantsDisplay({ week_id }: MidweekAttendantsDisplayProps) {
-  const congregation = useStoredCongregation();
-  const congregationId = congregation?.id;
-
-  const { data: attendantAssignments } = useLiveQuery(
-    (q) =>
-      q
-        .from({ av: avAssignmentCollection })
-        .leftJoin({ p: publisherCollection }, ({ av, p }) => eq(av.participant_id, p!.id))
-        .where(({ av }) =>
-          and(
-            eq(av.week_id, week_id),
-            eq(av.congregation_id, congregationId ?? ""),
-            inArray(av.assignment_id, [...midweekAttendantAssignmentIDs]),
-          ),
-        )
-        .select(({ av, p }) => ({
-          assignmentId: av.assignment_id,
-          participantId: av.participant_id,
-          first_name: p?.first_name,
-          last_name: p?.last_name,
-          display_name: p?.display_name,
-        })),
-    [week_id, congregationId],
-  );
-
-  return (
-    <>
-      {attendantAssignments && attendantAssignments.length > 0 ? (
-        attendantAssignments.map((assignment) => {
-          const participantName =
-            assignment?.first_name && assignment?.last_name
-              ? getPublisherDisplayName({
-                  first_name: assignment.first_name,
-                  last_name: assignment.last_name,
-                  display_name: assignment.display_name,
-                })
-              : "Unassigned";
-
-          return (
-            <div key={assignment.assignmentId}>
-              <LabelValueItem
-                label={avAssignmentLabels[assignment.assignmentId] || assignment.assignmentId}
-                label_color="jw_red"
-                value={participantName}
-              />
-            </div>
-          );
-        })
-      ) : (
-        <LabelValueItem
-          label="Midweek Attendants"
-          value="No attendant assignments for this week"
-          value_color="medium"
-        />
-      )}
-    </>
-  );
+export function MidweekAttendantsDisplay({ week_id }: { week_id: string }) {
+  return <MidweekAvSection week_id={week_id} title="Attendants" assignment_ids={ATTENDANT_IDS} />;
 }
