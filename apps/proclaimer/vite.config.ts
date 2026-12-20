@@ -62,7 +62,7 @@ export default defineConfig(({ mode }) => {
       },
       workbox: {
         disableDevLogs: true,
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,jpg}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff,woff2,jpg}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         navigateFallback: "index.html",
@@ -162,8 +162,32 @@ export default defineConfig(({ mode }) => {
     srcDir: path.resolve(import.meta.dirname, "src"),
   });
 
+  const outputs = base.build?.rolldownOptions?.output;
+  const output = Array.isArray(outputs) ? outputs[0] : outputs;
+  const splitting = output?.codeSplitting;
+
   return {
     ...base,
+    build: {
+      ...base.build,
+      rolldownOptions: {
+        ...base.build?.rolldownOptions,
+        output: {
+          ...output,
+          codeSplitting: {
+            ...(typeof splitting === "object" ? splitting : {}),
+            groups: [
+              ...(typeof splitting === "object" ? (splitting.groups ?? []) : []),
+              {
+                name: "pdf-export",
+                test: /node_modules[\\/](pdf-lib|@pdf-lib)[\\/]/,
+                priority: 40,
+              },
+            ],
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         ...(base.resolve?.alias as Record<string, string>),

@@ -1,4 +1,8 @@
 import { useLiveQuery } from "@tanstack/react-db";
+import { addWeeks, format, parseISO } from "date-fns";
+import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
+import { OutlineExportButton } from "../../chairman/chairmans-outline/OutlineExportButton.tsx";
+import { nextWeekSchoolGroups } from "../../chairman/chairmans-outline/outlineProgram.ts";
 import { WeekNavigation } from "@amodeo/proclaimer/ui/components/navigation/week-navigation/WeekNavigation";
 import { IonList, IonText } from "@ionic/react";
 import { midweekMeetingDataCollection } from "../../../collections/midweek-meeting-data.ts";
@@ -26,6 +30,12 @@ const ASSIGNMENT_IDS: ReadonlySet<string> = new Set(midweekMeetingAssignmentIds)
 
 export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
   const permissions = usePermissions();
+  const publisher = useStoredPublisher();
+  const next_week_id = format(addWeeks(parseISO(week_id), 1), "yyyy-MM-dd");
+  const { event: next_assembly, is_loading: next_assembly_loading } =
+    useCircuitAssemblyEvent(next_week_id);
+  const { event: next_convention, is_loading: next_convention_loading } =
+    useConventionEvent(next_week_id);
   const can_edit =
     permissions.has_midweek_meeting_overseer ||
     permissions.has_congregation_admin ||
@@ -50,8 +60,9 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
   );
 
   const { event: circuit_visit_event, is_loading: events_loading } = useCircuitVisitEvent(week_id);
-  const { event: circuit_assembly_event } = useCircuitAssemblyEvent(week_id);
-  const { event: convention_event } = useConventionEvent(week_id);
+  const { event: circuit_assembly_event, is_loading: assembly_loading } =
+    useCircuitAssemblyEvent(week_id);
+  const { event: convention_event, is_loading: convention_loading } = useConventionEvent(week_id);
   const meeting_replaced = Boolean(circuit_assembly_event || convention_event);
 
   const midweek_theme = circuit_visit_event?.details?.midweek_theme ?? "";
@@ -77,7 +88,9 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
     allMeetingData === undefined ||
     allAssignments === undefined ||
     publishers === undefined ||
-    events_loading;
+    events_loading ||
+    assembly_loading ||
+    convention_loading;
 
   return (
     <>
@@ -90,6 +103,29 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
         <MeetingProgramLoading />
       ) : meeting_replaced ? null : (
         <>
+          {program.has_meeting_data &&
+            !next_assembly_loading &&
+            !next_convention_loading &&
+            publisher?.id &&
+            assignments?.some(
+              (assignment) =>
+                assignment.assignment_id === "chairman_1" &&
+                assignment.participant_id === publisher.id,
+            ) && (
+              <OutlineExportButton
+                week_id={week_id}
+                program={program}
+                publishers={(publishers ?? []) as Publisher[]}
+                next_week_school_groups={nextWeekSchoolGroups(
+                  next_assembly || next_convention
+                    ? []
+                    : ((allAssignments ?? []) as MidweekMeetingAssignment[]).filter(
+                        (assignment) => assignment.week_id === next_week_id,
+                      ),
+                  (publishers ?? []) as Publisher[],
+                )}
+              />
+            )}
           {program.sections.map((section) => (
             <div key={section.id}>
               {section.title && <SectionHeader title={section.title} color={section.color} />}
