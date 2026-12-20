@@ -36,7 +36,7 @@ export function WeekSection({
   const dateLabel = getTheocraticWeekLabel(week.weekId);
 
   return (
-    <View style={styles.weekSection}>
+    <View style={styles.weekSection} wrap={false}>
       <Text style={styles.weekDate}>{dateLabel}</Text>
 
       <View style={styles.section}>

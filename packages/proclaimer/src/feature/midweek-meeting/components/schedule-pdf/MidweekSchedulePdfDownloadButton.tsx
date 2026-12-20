@@ -1,5 +1,14 @@
 import { useState } from "react";
-import { IonContent, IonHeader, IonTitle, IonToolbar, IonButtons } from "@ionic/react";
+import {
+  IonContent,
+  IonHeader,
+  IonTitle,
+  IonToolbar,
+  IonButtons,
+  IonButton,
+  IonIcon,
+} from "@ionic/react";
+import { downloadOutline } from "ionicons/icons";
 import { format } from "date-fns";
 import { pdf } from "@react-pdf/renderer";
 import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
@@ -21,7 +30,13 @@ type MonthRange = {
   readonly lastMonday: string;
 };
 
-export function MidweekSchedulePdfDownloadButton() {
+type MidweekSchedulePdfDownloadButtonProps = {
+  icon_only?: boolean;
+};
+
+export function MidweekSchedulePdfDownloadButton({
+  icon_only = false,
+}: MidweekSchedulePdfDownloadButtonProps) {
   const [is_modal_open, set_is_modal_open] = useState(false);
   const [selected_month, set_selected_month] = useState<MonthRange | null>(null);
   const [is_generating, set_is_generating] = useState(false);
@@ -72,7 +87,18 @@ export function MidweekSchedulePdfDownloadButton() {
 
   return (
     <>
-      <TextButton label="Midweek Meeting Schedule" on_click={() => set_is_modal_open(true)} />
+      {icon_only ? (
+        <IonButton
+          fill="clear"
+          aria-label="Download midweek meeting schedule"
+          title="Download midweek meeting schedule"
+          onClick={() => set_is_modal_open(true)}
+        >
+          <IonIcon slot="icon-only" icon={downloadOutline} />
+        </IonButton>
+      ) : (
+        <TextButton label="Midweek Meeting Schedule" on_click={() => set_is_modal_open(true)} />
+      )}
 
       <ResponsiveModal
         isOpen={is_modal_open}

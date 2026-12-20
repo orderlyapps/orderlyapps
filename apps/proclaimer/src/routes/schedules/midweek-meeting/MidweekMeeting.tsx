@@ -14,6 +14,7 @@ import { useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
 import {
   MidweekSchedule,
+  MidweekSchedulePdfDownloadButton,
   useCircuitVisitEvent,
   useCircuitAssemblyEvent,
   useConventionEvent,
@@ -31,6 +32,8 @@ function MidweekMeetingPage() {
     permissions.has_midweek_meeting_overseer ||
     permissions.has_congregation_admin ||
     permissions.is_super_admin;
+  const can_download_schedule =
+    permissions.has_elder || permissions.has_congregation_admin || permissions.is_super_admin;
 
   const { event: circuit_visit_event } = useCircuitVisitEvent(week_id);
   const { event: circuit_assembly_event } = useCircuitAssemblyEvent(week_id);
@@ -47,8 +50,9 @@ function MidweekMeetingPage() {
             <IonBackButton />
           </IonButtons>
           <IonTitle>Midweek Meeting</IonTitle>
-          {can_manage_midweek && !meeting_replaced && (
-            <IonButtons slot="end">
+          <IonButtons slot="end">
+            {can_download_schedule && <MidweekSchedulePdfDownloadButton icon_only />}
+            {can_manage_midweek && !meeting_replaced && (
               <IonButton
                 fill="clear"
                 aria-label="Add Second School"
@@ -56,8 +60,8 @@ function MidweekMeetingPage() {
               >
                 <IonIcon icon={schoolOutline} slot="icon-only" />
               </IonButton>
-            </IonButtons>
-          )}
+            )}
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent className="remove-top-padding no-gutter">
