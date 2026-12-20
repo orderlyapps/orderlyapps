@@ -16,3 +16,45 @@ export type MidweekAssignmentRow = {
   is_read_only?: boolean;
   base_path: string;
 };
+
+export type MeetingItemKind = "song" | "role" | "part" | "info";
+
+export type MeetingProgramItem = {
+  id: string;
+  kind: MeetingItemKind;
+  /** Leading part number extracted from the workbook title ("4. Starting a Conversation" → 4). */
+  part_number?: number;
+  title: string;
+  /** Extra detail: bible reading reference, ministry instructions, CBS material. */
+  subtitle?: string;
+  minutes?: number;
+  assignee?: string;
+  /** Publisher id behind `assignee`, used to highlight the current user's name. */
+  assignee_publisher_id?: string;
+  assistant?: string;
+  /** Publisher id behind `assistant`. */
+  assistant_publisher_id?: string;
+  /** Label for the assistant line, e.g. "Assistant" or "Reader". */
+  assistant_label?: string;
+  /** Item comes from an event rather than editable assignments (e.g. CO visit talk). */
+  is_read_only?: boolean;
+};
+
+export type MeetingProgramBlock = {
+  /** School label when a week runs more than one school ("Main Hall", "Auxiliary Classroom 1"). */
+  label?: string;
+  items: MeetingProgramItem[];
+};
+
+export type MeetingProgramSection = {
+  id: string;
+  title?: string;
+  color: IonicColor;
+  blocks: MeetingProgramBlock[];
+};
+
+export type MeetingProgram = {
+  sections: MeetingProgramSection[];
+  /** Meeting workbook data exists for this week. */
+  has_meeting_data: boolean;
+};

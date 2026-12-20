@@ -26,7 +26,7 @@ function SchedulePage() {
           <IonTitle>Schedule</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="content-wide remove-top-padding">
+      <IonContent className="remove-top-padding">
         <MidweekSchedule week_id={week_id} base_path="/home/midweek-meeting-overseer/schedule" />
       </IonContent>
     </IonPage>

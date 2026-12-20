@@ -29,7 +29,7 @@ function MidweekMeetingPage() {
           <IonTitle>Midweek Meeting</IonTitle>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="content-wide remove-top-padding">
+      <IonContent className="remove-top-padding">
         <MidweekSchedule week_id={week_id} base_path="/schedules/midweek-meeting" />
         <IonList inset>
           <Space />

@@ -41,7 +41,17 @@ export { MidweekSchedule } from "./components/schedule/midweek-schedule/MidweekS
 export type {
   MidweekScheduleProps,
   MidweekAssignmentRow,
+  MeetingProgram,
+  MeetingProgramSection,
+  MeetingProgramBlock,
+  MeetingProgramItem,
+  MeetingItemKind,
 } from "./components/schedule/midweek-schedule/types.ts";
+export { buildMeetingProgram } from "./utils/build-meeting-program.ts";
+export { SectionHeader } from "./components/schedule/midweek-schedule/components/section-header/SectionHeader.tsx";
+export { BlockLabel } from "./components/schedule/midweek-schedule/components/block-label/BlockLabel.tsx";
+export { MeetingItemRow } from "./components/schedule/midweek-schedule/components/meeting-item-row/MeetingItemRow.tsx";
+export { MeetingProgramLoading } from "./components/schedule/midweek-schedule/components/meeting-program-loading/MeetingProgramLoading.tsx";
 export { useEventInWeek } from "./hooks/use-event-in-week.ts";
 export { useCircuitVisitEvent } from "./hooks/use-circuit-visit-event.ts";
 export { useCircuitAssemblyEvent } from "./hooks/use-circuit-assembly-event.ts";
