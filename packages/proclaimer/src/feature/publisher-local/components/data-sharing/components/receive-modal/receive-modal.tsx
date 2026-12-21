@@ -144,12 +144,6 @@ export function ReceiveModal({ is_open, onClose }: Props) {
                   Data received
                 </IonNote>
                 <Space size="sm" />
-                {!imported && (
-                  <div style={{ textAlign: "left" }}>
-                    <ImportPreviewList records={received_payload.data} />
-                  </div>
-                )}
-                <Space />
                 {import_error && (
                   <IonNote style={{ color: "var(--ion-color-danger)", display: "block" }}>
                     Import failed: {import_error}
@@ -174,6 +168,14 @@ export function ReceiveModal({ is_open, onClose }: Props) {
                   </IonButton>
                 ) : (
                   <IonNote style={{ color: "var(--ion-color-success)" }}>Import complete.</IonNote>
+                )}
+                {!imported && (
+                  <>
+                    <Space />
+                    <div style={{ textAlign: "left" }}>
+                      <ImportPreviewList records={received_payload.data} />
+                    </div>
+                  </>
                 )}
               </>
             )}

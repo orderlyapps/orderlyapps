@@ -32,7 +32,6 @@ export interface UseSendSessionResult {
 
 export function useSendSession(is_open: boolean): UseSendSessionResult {
   const [code, setCode] = useState(() => generateCode());
-  const [session_key, setSessionKey] = useState(0);
   const [seconds_remaining, setSecondsRemaining] = useState(SESSION_TIMEOUT_SECONDS);
   const [status, setStatus] = useState<SendSessionStatus>("waiting");
   const [error_message, setErrorMessage] = useState<string | null>(null);
@@ -43,20 +42,15 @@ export function useSendSession(is_open: boolean): UseSendSessionResult {
 
   useEffect(() => {
     if (!is_open) return;
-    setCode(generateCode());
-    setSessionKey((key) => key + 1);
-  }, [is_open]);
-
-  useEffect(() => {
-    if (!is_open) return;
-
+    const session_code = generateCode();
+    setCode(session_code);
     setStatus("waiting");
     setSecondsRemaining(SESSION_TIMEOUT_SECONDS);
     setErrorMessage(null);
 
     const device_id = generateDeviceId();
     const peer = createPeerConnection({
-      session_id: code,
+      session_id: session_code,
       device_id,
       onSubscribed: () => {
         peer.signaling.send({ type: "ready", from_device_id: device_id });
@@ -91,6 +85,7 @@ export function useSendSession(is_open: boolean): UseSendSessionResult {
       if (remaining <= 0) {
         clearInterval(timer_ref.current!);
         setStatus((prev) => (prev === "waiting" ? "expired" : prev));
+        peer.close();
       }
     }, 1000);
 
@@ -100,7 +95,7 @@ export function useSendSession(is_open: boolean): UseSendSessionResult {
       peer_ref.current = null;
       data_channel_ref.current = null;
     };
-  }, [is_open, session_key, code]);
+  }, [is_open]);
 
   async function sendPublisherData(): Promise<number> {
     const channel = data_channel_ref.current;

@@ -1,3 +1,4 @@
+import { getSupabase } from "@amodeo/proclaimer/database/supabase/context";
 import { createSignalingChannel } from "./signaling-channel.ts";
 import type { SignalingChannel, SignalMessage } from "./signaling-types.ts";
 
@@ -21,10 +22,20 @@ export interface PeerConnectionHandle {
   close(): void;
 }
 
-const ICE_SERVERS: RTCIceServer[] = [
-  { urls: "stun:stun.l.google.com:19302" },
-  { urls: "stun:stun1.l.google.com:19302" },
-];
+async function loadIceServers(): Promise<RTCIceServer[]> {
+  const { data, error } = await getSupabase().functions.invoke("turn-credentials");
+  if (error?.context instanceof Response && error.context.status === 429) {
+    throw new Error("Too many sharing attempts. Try again in 10 minutes.", { cause: error });
+  }
+  if (
+    error ||
+    !Array.isArray(data?.iceServers) ||
+    !data.iceServers.some((server: RTCIceServer) => server.username && server.credential)
+  ) {
+    throw new Error("Unable to obtain TURN credentials. Sign in and try again.", { cause: error });
+  }
+  return data.iceServers;
+}
 
 export function createPeerConnection(options: PeerConnectionOptions): PeerConnectionHandle {
   const {
@@ -38,7 +49,22 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
     onDisconnected,
   } = options;
 
-  const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
+  const pc = new RTCPeerConnection();
+  let closed = false;
+  let peerReady = false;
+  let readyInterval: ReturnType<typeof setInterval> | undefined;
+  const configurationReady = Promise.resolve()
+    .then(async () => {
+      if (closed) return false;
+      const iceServers = await loadIceServers();
+      if (closed) return false;
+      pc.setConfiguration({ iceServers });
+      return true;
+    })
+    .catch((error: unknown) => {
+      if (!closed) onError?.(error instanceof Error ? error : new Error(String(error)));
+      return false;
+    });
   const pendingCandidates: RTCIceCandidateInit[] = [];
   let remoteDescriptionSet = false;
   let makingOffer = false;
@@ -58,8 +84,17 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
   const signaling = createSignalingChannel({
     session_id,
     device_id,
-    onSubscribed,
+    onSubscribed: async () => {
+      if (!(await configurationReady) || closed) return;
+      onSubscribed?.();
+      if (!peerReady && !readyInterval) {
+        readyInterval = setInterval(() => {
+          signaling.send({ type: "ready", from_device_id: device_id });
+        }, 1000);
+      }
+    },
     onMessage: async (message: SignalMessage) => {
+      if (!(await configurationReady) || closed) return;
       try {
         switch (message.type) {
           case "offer": {
@@ -97,6 +132,9 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
             break;
           }
           case "ready": {
+            peerReady = true;
+            clearInterval(readyInterval);
+            readyInterval = undefined;
             if (peerReadyResolve) peerReadyResolve();
             if (onPeerReady) onPeerReady();
             break;
@@ -131,6 +169,7 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
   };
 
   pc.onconnectionstatechange = () => {
+    if (closed) return;
     if (pc.connectionState === "connected" && onConnected) onConnected();
     if (
       (pc.connectionState === "disconnected" ||
@@ -147,13 +186,16 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
   };
 
   async function startNegotiation(): Promise<void> {
-    if (negotiationStarted) return;
+    if (!(await configurationReady) || closed || negotiationStarted) return;
     negotiationStarted = true;
     makingOffer = true;
     try {
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
       signaling.send({ type: "offer", sdp: offer.sdp!, from_device_id: device_id });
+    } catch (error) {
+      negotiationStarted = false;
+      onError?.(error instanceof Error ? error : new Error(String(error)));
     } finally {
       makingOffer = false;
     }
@@ -164,13 +206,21 @@ export function createPeerConnection(options: PeerConnectionOptions): PeerConnec
   }
 
   async function waitForPeerReady(timeoutMs = 30000): Promise<void> {
+    if (peerReady) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<void>((_, reject) => {
-      setTimeout(() => reject(new Error("Timed out waiting for peer to join")), timeoutMs);
+      timer = setTimeout(() => reject(new Error("Timed out waiting for peer to join")), timeoutMs);
     });
-    await Promise.race([ensurePeerReadyPromise(), timeout]);
+    try {
+      await Promise.race([ensurePeerReadyPromise(), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   function close(): void {
+    closed = true;
+    clearInterval(readyInterval);
     try {
       signaling.close();
     } catch {

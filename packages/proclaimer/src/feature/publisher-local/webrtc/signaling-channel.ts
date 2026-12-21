@@ -13,9 +13,14 @@ export function createSignalingChannel(options: SignalingChannelOptions): Signal
   const { session_id, device_id, onMessage, onSubscribed, onError } = options;
   const supabase = getSupabase();
   let subscribed = false;
+  let closed = false;
+  let incoming = Promise.resolve();
+  const reportError = (error: unknown) => {
+    if (!closed) onError?.(error instanceof Error ? error : new Error(String(error)));
+  };
 
   const channel = supabase.channel(channelName(session_id), {
-    config: { broadcast: { self: false } },
+    config: { broadcast: { self: false, ack: true } },
   });
 
   channel
@@ -23,28 +28,42 @@ export function createSignalingChannel(options: SignalingChannelOptions): Signal
       const message = (payload as { payload?: SignalMessage }).payload;
       if (!message) return;
       if (message.from_device_id === device_id) return;
-      onMessage(message);
+      incoming = incoming
+        .then(async () => {
+          if (!closed) await onMessage(message);
+        })
+        .catch(reportError);
     })
     .subscribe((status) => {
       if (status === "SUBSCRIBED" && onSubscribed && !subscribed) {
         subscribed = true;
         onSubscribed();
       }
-      if (status === "CHANNEL_ERROR" && onError) {
-        onError(new Error(`Signaling channel error for session ${session_id}`));
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        subscribed = false;
+        reportError(
+          new Error(`Signaling channel ${status.toLowerCase()} for session ${session_id}`),
+        );
       }
     });
 
   return {
     send(message: SignalMessage) {
-      void channel.send({
-        type: "broadcast",
-        event: "signal",
-        payload: { ...message, from_device_id: device_id },
-      });
+      if (closed) return;
+      void channel
+        .send({
+          type: "broadcast",
+          event: "signal",
+          payload: { ...message, from_device_id: device_id },
+        })
+        .then((status) => {
+          if (status !== "ok") throw new Error(`Signaling send failed: ${status}`);
+        })
+        .catch(reportError);
     },
     close() {
-      void supabase.removeChannel(channel);
+      closed = true;
+      void supabase.removeChannel(channel).catch(reportError);
     },
   };
 }
