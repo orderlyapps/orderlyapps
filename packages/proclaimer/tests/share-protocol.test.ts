@@ -45,6 +45,15 @@ test("rejects records missing a publisher_id", () => {
   ).toThrow("invalid");
 });
 
+test("rejects deeply malformed detail entries before import", () => {
+  expect(() =>
+    parseSharePayloadRecords({
+      type: "publisher-local",
+      data: [{ ...validRecord(), phone: [{}] }],
+    }),
+  ).toThrow("phone[0].id");
+});
+
 // --- Chunking protocol ------------------------------------------------------
 
 test("small payloads travel as a single bare JSON message", () => {

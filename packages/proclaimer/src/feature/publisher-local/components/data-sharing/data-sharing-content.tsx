@@ -20,9 +20,13 @@ import {
   OPTIONAL_PUBLISHER_EXPORT_FIELDS,
   type OptionalPublisherExportField,
   parsePublisherLocalRecords,
+  PUBLISHER_LOCAL_FILE_ACCEPT,
 } from "@amodeo/proclaimer/database/rxdb/helper/publisherLocalExportImport";
 import type { PublisherLocal } from "@amodeo/proclaimer/feature/publisher-local";
-import { ImportPreviewList } from "../import-preview-list/import-preview-list.tsx";
+import {
+  ImportPreviewList,
+  usePublisherLocalImportPreview,
+} from "../import-preview-list/import-preview-list.tsx";
 import { SendModal } from "./components/send-modal/send-modal.tsx";
 import { ReceiveModal } from "./components/receive-modal/receive-modal.tsx";
 
@@ -67,6 +71,7 @@ export function DataSharingContent() {
 
   const session = useAuthSession();
   const can_share = !!session && !session.user.is_anonymous;
+  const import_preview = usePublisherLocalImportPreview(parsed_records);
 
   // An open sharing session belongs to the signed-in user — signing out
   // mid-transfer must close it, and it must not reopen on the next sign-in.
@@ -133,11 +138,15 @@ export function DataSharingContent() {
   }
 
   function handleImport() {
-    if (!parsed_records || parsed_records.length === 0) return;
+    if (!parsed_records || parsed_records.length === 0 || !import_preview.items?.length) return;
+    if (import_preview.selected_change_count === 0) return;
+    const removal_message =
+      import_preview.selected_removal_count > 0
+        ? ` This includes removing ${import_preview.selected_removal_count} detail${import_preview.selected_removal_count !== 1 ? "s" : ""} from this device.`
+        : "";
     void presentAlert({
       header: "Import Data",
-      message:
-        "Imported records will be merged with existing data. Where values conflict, the most recently updated value is kept. Continue?",
+      message: `Apply the ${import_preview.selected_change_count} selected change${import_preview.selected_change_count !== 1 ? "s" : ""}?${removal_message}`,
       buttons: [
         { text: "Cancel", role: "cancel" },
         { text: "Import", role: "confirm", handler: () => void doImport() },
@@ -150,7 +159,9 @@ export function DataSharingContent() {
     setImporting(true);
     setError(null);
     try {
-      await importPublisherLocalRecords(parsed_records);
+      await importPublisherLocalRecords(parsed_records, {
+        excludedChangeKeys: import_preview.excluded_change_keys,
+      });
       setImported(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Import failed");
@@ -311,7 +322,7 @@ export function DataSharingContent() {
           <input
             ref={file_input_ref}
             type="file"
-            accept=".ord,.json"
+            accept={PUBLISHER_LOCAL_FILE_ACCEPT}
             onChange={handleFileChange}
             style={{ display: "none" }}
           />
@@ -343,21 +354,39 @@ export function DataSharingContent() {
               {error}
             </IonNote>
           )}
-          {parsed_records && !imported && (
+          {import_preview.is_error && (
+            <IonNote style={{ color: "var(--ion-color-danger)", display: "block" }}>
+              Existing publisher data on this device could not be loaded, so the import preview is
+              unavailable. Reload the app and try again.
+            </IonNote>
+          )}
+          {parsed_records && !imported && !import_preview.is_error && (
             <>
+              {import_preview.items !== null && import_preview.items.length > 0 && (
+                <TextButton
+                  label={
+                    importing
+                      ? "Importing…"
+                      : `Import ${import_preview.selected_change_count} change${import_preview.selected_change_count !== 1 ? "s" : ""}`
+                  }
+                  disabled={importing || import_preview.selected_change_count === 0}
+                  on_click={handleImport}
+                />
+              )}
               <div style={{ textAlign: "left" }}>
-                <ImportPreviewList records={parsed_records} />
+                <ImportPreviewList
+                  items={import_preview.items}
+                  excluded_change_keys={import_preview.excluded_change_keys}
+                  on_toggle_change={import_preview.toggleChange}
+                  on_select_all={import_preview.selectAll}
+                  on_deselect_all={import_preview.deselectAll}
+                />
               </div>
-              <TextButton
-                label={importing ? "Importing…" : "Import publisher data"}
-                disabled={importing}
-                on_click={handleImport}
-              />
             </>
           )}
           {imported && (
             <IonNote style={{ color: "var(--ion-color-success)", display: "block" }}>
-              Import complete. Records were merged with existing data.
+              Import complete. Selected changes were applied.
             </IonNote>
           )}
         </>

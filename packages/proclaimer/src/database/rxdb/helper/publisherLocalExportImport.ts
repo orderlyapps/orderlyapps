@@ -1,9 +1,18 @@
 import type {
   PublisherLocal,
+  PublisherLocalAddress,
+  PublisherLocalEmail,
+  PublisherLocalEmergencyContact,
+  PublisherLocalPhone,
+  PublisherLocalPhoto,
   Version,
 } from "../../../feature/publisher-local/schemas/publisher-local.js";
+import {
+  isPublisherLocalRecord,
+  validatePublisherLocalImportRecords,
+} from "../../../feature/publisher-local/schemas/publisher-local.js";
+import { formatPhoneNumber } from "../../../feature/publisher-local/utils/phone.js";
 import { rxdb } from "../database.js";
-
 /**
  * Fields that are always included in an export. These are required by the
  * schema (primary key, identity, version metadata) and must be present for the
@@ -30,12 +39,15 @@ export const OPTIONAL_PUBLISHER_EXPORT_FIELDS = [
 
 export type OptionalPublisherExportField = (typeof OPTIONAL_PUBLISHER_EXPORT_FIELDS)[number];
 
+/** File extensions accepted by the import picker (.ord is the legacy proclaimer export). */
+export const PUBLISHER_LOCAL_FILE_ACCEPT = ".ord,.json";
+
 /**
  * Reduces records to the always-included identity fields plus the selected
  * optional details. Selected fields that a record lacks are written
- * explicitly (empty array / empty date) so receivers that support removals
- * treat them as authoritative; unselected fields are omitted entirely so
- * every receiver leaves its existing data for them untouched.
+ * explicitly (empty array / empty date) so the receiver treats them as
+ * authoritative and can apply removals; unselected fields are omitted
+ * entirely so the receiver leaves its existing data for them untouched.
  */
 export function filterPublisherLocalExportFields(
   records: PublisherLocal[],
@@ -71,6 +83,13 @@ export function filterPublisherLocalExportFields(
   });
 }
 
+export function buildPublisherLocalExport(
+  records: PublisherLocal[],
+  selectedOptionalFields: readonly OptionalPublisherExportField[],
+): string {
+  return JSON.stringify(filterPublisherLocalExportFields(records, selectedOptionalFields), null, 2);
+}
+
 /**
  * Build an exporter that only includes the user-selected optional fields.
  * `publisher_id`, `confidential_id` and `version` are always included.
@@ -78,25 +97,31 @@ export function filterPublisherLocalExportFields(
 export function createPublisherLocalExporter(
   selectedOptionalFields: readonly OptionalPublisherExportField[],
 ): () => Promise<Blob> {
-  return async () => {
-    const records = await loadPublisherLocalRecordsForExport();
-    const json = JSON.stringify(
-      filterPublisherLocalExportFields(records, selectedOptionalFields),
-      null,
-      2,
+  return async () =>
+    new Blob(
+      [
+        buildPublisherLocalExport(
+          await loadPublisherLocalRecordsForExport(),
+          selectedOptionalFields,
+        ),
+      ],
+      { type: "application/json" },
     );
-    return new Blob([json], { type: "application/json" });
-  };
 }
 
 /**
  * One-shot read of every on-device record, normalized so exports carry only
- * schema fields and complete version metadata regardless of how they were
- * stored (rxdb documents carry internal fields that must not go on the wire).
+ * schema fields, canonical phone numbers, and complete version metadata
+ * regardless of how they were stored.
  */
 export async function loadPublisherLocalRecordsForExport(): Promise<PublisherLocal[]> {
   const docs = await rxdb.publisher.find().exec();
   return docs.map((doc) => normalizePublisherLocal(doc.toJSON() as PublisherLocal));
+}
+
+export function generateExportFilename(): string {
+  const date = new Date().toISOString().split("T")[0];
+  return `publisher-local-${date}.json`;
 }
 
 function emptyVersion(): Version {
@@ -108,12 +133,12 @@ function updatedAt(item: { version?: Version; updated_at?: number }): number {
 }
 
 /**
- * Normalizes a record from an external source (file import / WebRTC share).
+ * Normalizes a record from an external source (file import / data share).
  * Older exports store dates as plain strings and items may lack version
  * metadata — those get an epoch version so they only win when no versioned
  * value exists locally.
  */
-function normalizePublisherLocal(doc: PublisherLocal): PublisherLocal {
+export function normalizePublisherLocal(doc: PublisherLocal): PublisherLocal {
   const dated = (value: unknown): PublisherLocal["birth_date"] => {
     if (typeof value === "string") {
       return value ? { value, version: emptyVersion() } : undefined;
@@ -124,36 +149,73 @@ function normalizePublisherLocal(doc: PublisherLocal): PublisherLocal {
     }
     return undefined;
   };
+  // Import files are user-supplied — fields may be missing or malformed, so
+  // non-array lists, entries without a usable id, and duplicate ids (last one
+  // wins, matching the per-id merge) are dropped rather than crashing or
+  // persisting inconsistent data.
+  const dedupById = <T extends { id: string }>(list: T[]): T[] => [
+    ...new Map(list.map((item) => [item.id, item])).values(),
+  ];
   const items = <T extends { id: string; version?: Version }>(list: T[] | undefined) =>
-    list?.map((item) => ({ ...item, version: item.version ?? emptyVersion() }) as T);
+    Array.isArray(list)
+      ? dedupById(
+          list
+            .filter(
+              (item) => typeof item === "object" && item !== null && typeof item.id === "string",
+            )
+            .map((item) => ({ ...item, version: item.version ?? emptyVersion() }) as T),
+        )
+      : undefined;
   const photos = (list: PublisherLocal["photo"] | undefined) =>
-    list?.map((item) => ({
-      ...item,
-      created_by: item.created_by ?? "",
-      updated_by: item.updated_by ?? "",
-      created_at: item.created_at ?? 0,
-      updated_at: item.updated_at ?? 0,
-    }));
+    Array.isArray(list)
+      ? dedupById(
+          list
+            .filter(
+              (item) => typeof item === "object" && item !== null && typeof item.id === "string",
+            )
+            .map((item) => ({
+              ...item,
+              created_by: item.created_by ?? "",
+              updated_by: item.updated_by ?? "",
+              created_at: item.created_at ?? 0,
+              updated_at: item.updated_at ?? 0,
+            })),
+        )
+      : undefined;
+
+  // Source files store whatever was typed — normalize phone numbers to the
+  // canonical format so display, merge equality, and re-exports agree.
+  const phoneItems = (list: PublisherLocal["phone"] | undefined) =>
+    items(list)?.map((item) => ({ ...item, number: formatPhoneNumber(item.number) }));
 
   return {
     publisher_id: doc.publisher_id,
     confidential_id: doc.confidential_id ?? "",
-    phone: items(doc.phone),
+    phone: phoneItems(doc.phone),
     address: items(doc.address),
     email: items(doc.email),
-    emergency_contact: items(doc.emergency_contact)?.map(
-      (contact) =>
-        ({
-          id: contact.id,
-          first_name: contact.first_name,
-          last_name: contact.last_name,
-          relationship: contact.relationship,
-          email: items(contact.email),
-          phone: items(contact.phone) ?? [],
-          address: items(contact.address),
-          version: contact.version,
-        }) as NonNullable<PublisherLocal["emergency_contact"]>[number],
-    ),
+    emergency_contact: Array.isArray(doc.emergency_contact)
+      ? dedupById(
+          doc.emergency_contact
+            .filter(
+              (contact) =>
+                typeof contact === "object" && contact !== null && typeof contact.id === "string",
+            )
+            .map(
+              (contact) =>
+                ({
+                  id: contact.id,
+                  first_name: contact.first_name ?? "",
+                  last_name: contact.last_name ?? "",
+                  relationship: contact.relationship ?? "",
+                  email: items(contact.email),
+                  phone: phoneItems(contact.phone) ?? [],
+                  address: items(contact.address),
+                  version: contact.version ?? emptyVersion(),
+                }) as NonNullable<PublisherLocal["emergency_contact"]>[number],
+            ),
+        )
+      : undefined,
     photo: photos(doc.photo),
     birth_date: dated(doc.birth_date),
     baptism_date: dated(doc.baptism_date),
@@ -249,17 +311,6 @@ export function mergePublisherLocal(
   };
 }
 
-export interface PublisherLocalUpdatedFields {
-  publisher_id: string;
-  birth_date?: string;
-  baptism_date?: string;
-  phone: NonNullable<PublisherLocal["phone"]>;
-  address: NonNullable<PublisherLocal["address"]>;
-  email: NonNullable<PublisherLocal["email"]>;
-  emergency_contact: NonNullable<PublisherLocal["emergency_contact"]>;
-  photo: NonNullable<PublisherLocal["photo"]>;
-}
-
 function isPhoneEqual(
   a: NonNullable<PublisherLocal["phone"]>[number],
   b: NonNullable<PublisherLocal["phone"]>[number],
@@ -294,53 +345,6 @@ function isEmailEqual(
   return a.address === b.address && a.label === b.label;
 }
 
-function isEmergencyContactEqual(
-  a: NonNullable<PublisherLocal["emergency_contact"]>[number],
-  b: NonNullable<PublisherLocal["emergency_contact"]>[number],
-): boolean {
-  if (
-    a.first_name !== b.first_name ||
-    a.last_name !== b.last_name ||
-    a.relationship !== b.relationship
-  ) {
-    return false;
-  }
-  const aPhones = a.phone ?? [];
-  const bPhones = b.phone ?? [];
-  if (
-    aPhones.length !== bPhones.length ||
-    aPhones.some((p) => {
-      const match = bPhones.find((bp) => bp.id === p.id);
-      return !match || !isPhoneEqual(p, match);
-    })
-  ) {
-    return false;
-  }
-  const aEmails = a.email ?? [];
-  const bEmails = b.email ?? [];
-  if (
-    aEmails.length !== bEmails.length ||
-    aEmails.some((e) => {
-      const match = bEmails.find((be) => be.id === e.id);
-      return !match || !isEmailEqual(e, match);
-    })
-  ) {
-    return false;
-  }
-  const aAddresses = a.address ?? [];
-  const bAddresses = b.address ?? [];
-  if (
-    aAddresses.length !== bAddresses.length ||
-    aAddresses.some((addr) => {
-      const match = bAddresses.find((ba) => ba.id === addr.id);
-      return !match || !isAddressEqual(addr, match);
-    })
-  ) {
-    return false;
-  }
-  return true;
-}
-
 function isPhotoEqual(
   a: NonNullable<PublisherLocal["photo"]>[number],
   b: NonNullable<PublisherLocal["photo"]>[number],
@@ -348,165 +352,807 @@ function isPhotoEqual(
   return a.data === b.data && a.label === b.label && a.mime_type === b.mime_type;
 }
 
-function diffSinglePublisherLocal(
-  before: PublisherLocal | undefined,
-  after: PublisherLocal,
-): PublisherLocalUpdatedFields | null {
-  const before_phones = new Map((before?.phone ?? []).map((p) => [p.id, p]));
-  const phone = (after.phone ?? []).filter((item) => {
-    const prev = before_phones.get(item.id);
-    return !prev || !isPhoneEqual(prev, item);
-  });
+/**
+ * Normalizes records into a publisher_id → record map so lookups and diffs
+ * can share a single normalization pass.
+ */
+export function normalizedPublisherLocalMap(docs: PublisherLocal[]): Map<string, PublisherLocal> {
+  return new Map(docs.map((doc) => [doc.publisher_id, normalizePublisherLocal(doc)]));
+}
 
-  const before_addresses = new Map((before?.address ?? []).map((a) => [a.id, a]));
-  const address = (after.address ?? []).filter((item) => {
-    const prev = before_addresses.get(item.id);
-    return !prev || !isAddressEqual(prev, item);
-  });
+export type PublisherLocalImportAction = "add" | "update" | "remove";
 
-  const before_emails = new Map((before?.email ?? []).map((e) => [e.id, e]));
-  const email = (after.email ?? []).filter((item) => {
-    const prev = before_emails.get(item.id);
-    return !prev || !isEmailEqual(prev, item);
-  });
+type PublisherLocalDateField = "birth_date" | "baptism_date";
+type PublisherLocalRootDetailField = "phone" | "address" | "email" | "photo";
+type PublisherLocalNestedDetailField = "phone" | "address" | "email";
+type PublisherLocalContainerField = PublisherLocalRootDetailField | "emergency_contact";
 
-  const before_contacts = new Map((before?.emergency_contact ?? []).map((c) => [c.id, c]));
-  const emergency_contact = (after.emergency_contact ?? []).filter((item) => {
-    const prev = before_contacts.get(item.id);
-    return !prev || !isEmergencyContactEqual(prev, item);
-  });
+type PublisherLocalAnyDetailItem =
+  | PublisherLocalPhone
+  | PublisherLocalAddress
+  | PublisherLocalEmail
+  | PublisherLocalPhoto;
 
-  const before_photos = new Map((before?.photo ?? []).map((p) => [p.id, p]));
-  const photo = (after.photo ?? []).filter((item) => {
-    const prev = before_photos.get(item.id);
-    return !prev || !isPhotoEqual(prev, item);
-  });
+interface PublisherLocalImportChangeBase {
+  key: string;
+  publisher_id: string;
+  action: PublisherLocalImportAction;
+}
 
-  const birth_date =
-    after.birth_date?.value && after.birth_date.value !== (before?.birth_date?.value ?? "")
-      ? after.birth_date.value
-      : undefined;
+type PublisherLocalRootDetailImportChange = PublisherLocalImportChangeBase &
+  (
+    | { type: "detail"; field: "phone"; item: PublisherLocalPhone }
+    | { type: "detail"; field: "address"; item: PublisherLocalAddress }
+    | { type: "detail"; field: "email"; item: PublisherLocalEmail }
+    | { type: "detail"; field: "photo"; item: PublisherLocalPhoto }
+  );
 
-  const baptism_date =
-    after.baptism_date?.value && after.baptism_date.value !== (before?.baptism_date?.value ?? "")
-      ? after.baptism_date.value
-      : undefined;
+type PublisherLocalNestedDetailImportChange = PublisherLocalImportChangeBase &
+  (
+    | {
+        type: "contact_detail";
+        contact_id: string;
+        field: "phone";
+        item: PublisherLocalPhone;
+      }
+    | {
+        type: "contact_detail";
+        contact_id: string;
+        field: "address";
+        item: PublisherLocalAddress;
+      }
+    | {
+        type: "contact_detail";
+        contact_id: string;
+        field: "email";
+        item: PublisherLocalEmail;
+      }
+  );
 
-  if (
-    !birth_date &&
-    !baptism_date &&
-    phone.length === 0 &&
-    address.length === 0 &&
-    email.length === 0 &&
-    emergency_contact.length === 0 &&
-    photo.length === 0
-  ) {
-    return null;
+export type PublisherLocalImportChange =
+  | (PublisherLocalImportChangeBase & {
+      type: "date";
+      field: PublisherLocalDateField;
+      value: NonNullable<PublisherLocal["birth_date"]>;
+    })
+  | PublisherLocalRootDetailImportChange
+  | (PublisherLocalImportChangeBase & {
+      type: "contact";
+      contact: PublisherLocalEmergencyContact;
+    })
+  | PublisherLocalNestedDetailImportChange;
+
+export interface PublisherLocalImportPlan {
+  publisher_id: string;
+  existing: PublisherLocal | undefined;
+  incoming: PublisherLocal;
+  changes: PublisherLocalImportChange[];
+}
+
+export interface PublisherLocalImportOptions {
+  excludedChangeKeys?: ReadonlySet<string>;
+}
+
+export function isPublisherLocalImportChangeSelected(
+  change: PublisherLocalImportChange,
+  options: PublisherLocalImportOptions = {},
+): boolean {
+  return !options.excludedChangeKeys?.has(change.key);
+}
+
+function importChangeKey(publisherId: string, ...parts: string[]): string {
+  return [publisherId, ...parts].join(":");
+}
+
+function isDetailItemEqual(
+  field: PublisherLocalRootDetailField | PublisherLocalNestedDetailField,
+  a: PublisherLocalAnyDetailItem,
+  b: PublisherLocalAnyDetailItem,
+): boolean {
+  switch (field) {
+    case "phone":
+      return isPhoneEqual(a as PublisherLocalPhone, b as PublisherLocalPhone);
+    case "address":
+      return isAddressEqual(a as PublisherLocalAddress, b as PublisherLocalAddress);
+    case "email":
+      return isEmailEqual(a as PublisherLocalEmail, b as PublisherLocalEmail);
+    case "photo":
+      return isPhotoEqual(a as PublisherLocalPhoto, b as PublisherLocalPhoto);
+  }
+}
+
+interface ItemComparison<T> {
+  action: PublisherLocalImportAction;
+  item: T;
+}
+
+function compareItems<T extends { id: string; version?: Version; updated_at?: number }>(
+  existing: T[] | undefined,
+  incoming: T[] | undefined,
+  isEqual: (a: T, b: T) => boolean,
+): ItemComparison<T>[] {
+  if (incoming === undefined) return [];
+  const existingItems = existing ?? [];
+  const existingById = new Map(existingItems.map((item) => [item.id, item]));
+  const incomingById = new Map(incoming.map((item) => [item.id, item]));
+  const changes: ItemComparison<T>[] = [];
+
+  for (const item of incoming) {
+    const previous = existingById.get(item.id);
+    if (!previous) {
+      changes.push({ action: "add", item });
+    } else if (!isEqual(previous, item) && updatedAt(item) >= updatedAt(previous)) {
+      changes.push({ action: "update", item });
+    }
   }
 
+  for (const item of existingItems) {
+    if (!incomingById.has(item.id)) {
+      changes.push({ action: "remove", item });
+    }
+  }
+  return changes;
+}
+
+function compareDetailItems(
+  field: PublisherLocalRootDetailField | PublisherLocalNestedDetailField,
+  existing: PublisherLocalAnyDetailItem[] | undefined,
+  incoming: PublisherLocalAnyDetailItem[] | undefined,
+): ItemComparison<PublisherLocalAnyDetailItem>[] {
+  return compareItems(existing, incoming, (a, b) => isDetailItemEqual(field, a, b));
+}
+
+function rootDetailChanges(
+  publisherId: string,
+  field: PublisherLocalRootDetailField,
+  existing: PublisherLocalAnyDetailItem[] | undefined,
+  incoming: PublisherLocalAnyDetailItem[] | undefined,
+): PublisherLocalImportChange[] {
+  return compareDetailItems(field, existing, incoming).map(
+    ({ action, item }): PublisherLocalImportChange => {
+      const base = {
+        key: importChangeKey(publisherId, field, item.id),
+        publisher_id: publisherId,
+        action,
+      };
+      switch (field) {
+        case "phone":
+          return { ...base, type: "detail", field, item: item as PublisherLocalPhone };
+        case "address":
+          return { ...base, type: "detail", field, item: item as PublisherLocalAddress };
+        case "email":
+          return { ...base, type: "detail", field, item: item as PublisherLocalEmail };
+        case "photo":
+          return { ...base, type: "detail", field, item: item as PublisherLocalPhoto };
+      }
+    },
+  );
+}
+
+function nestedDetailChanges(
+  publisherId: string,
+  contactId: string,
+  field: PublisherLocalNestedDetailField,
+  existing: PublisherLocalAnyDetailItem[] | undefined,
+  incoming: PublisherLocalAnyDetailItem[] | undefined,
+): PublisherLocalImportChange[] {
+  return compareDetailItems(field, existing, incoming).map(
+    ({ action, item }): PublisherLocalImportChange => {
+      const base = {
+        key: importChangeKey(publisherId, "emergency_contact", contactId, field, item.id),
+        publisher_id: publisherId,
+        action,
+        contact_id: contactId,
+      };
+      switch (field) {
+        case "phone":
+          return { ...base, type: "contact_detail", field, item: item as PublisherLocalPhone };
+        case "address":
+          return { ...base, type: "contact_detail", field, item: item as PublisherLocalAddress };
+        case "email":
+          return { ...base, type: "contact_detail", field, item: item as PublisherLocalEmail };
+      }
+    },
+  );
+}
+
+function isEmergencyContactScalarEqual(
+  a: PublisherLocalEmergencyContact,
+  b: PublisherLocalEmergencyContact,
+): boolean {
+  return (
+    a.first_name === b.first_name &&
+    a.last_name === b.last_name &&
+    a.relationship === b.relationship
+  );
+}
+
+interface IncomingPublisherSnapshot {
+  record: PublisherLocal;
+  fieldsPresent: Record<PublisherLocalContainerField, boolean>;
+  datesPresent: Record<PublisherLocalDateField, boolean>;
+}
+
+function presentPublisherLocalFields(
+  record: PublisherLocal,
+): Record<PublisherLocalContainerField, boolean> {
   return {
-    publisher_id: after.publisher_id,
-    birth_date,
-    baptism_date,
-    phone,
-    address,
-    email,
-    emergency_contact,
-    photo,
+    phone: record.phone !== undefined,
+    address: record.address !== undefined,
+    email: record.email !== undefined,
+    emergency_contact: record.emergency_contact !== undefined,
+    photo: record.photo !== undefined,
   };
 }
 
-/**
- * Computes which fields would be added or updated for each publisher if
- * `records` were merged into `existing`.
- */
+function presentPublisherLocalDateFields(
+  record: PublisherLocal,
+): Record<PublisherLocalDateField, boolean> {
+  const values = record as unknown as Record<string, unknown>;
+  return {
+    birth_date: values.birth_date !== undefined,
+    baptism_date: values.baptism_date !== undefined,
+  };
+}
+
+function canonicalIncomingPublisherMap(
+  records: PublisherLocal[],
+): Map<string, IncomingPublisherSnapshot> {
+  const snapshots = new Map<string, IncomingPublisherSnapshot>();
+  validatePublisherLocalImportRecords(records);
+  for (const raw of records) {
+    const incoming = normalizePublisherLocal(raw);
+    const present = presentPublisherLocalFields(incoming);
+    const datesPresent = presentPublisherLocalDateFields(raw);
+    const current = snapshots.get(incoming.publisher_id);
+    if (!current) {
+      snapshots.set(incoming.publisher_id, {
+        record: incoming,
+        fieldsPresent: present,
+        datesPresent,
+      });
+      continue;
+    }
+    snapshots.set(incoming.publisher_id, {
+      record: mergePublisherLocal(current.record, incoming),
+      fieldsPresent: {
+        phone: current.fieldsPresent.phone || present.phone,
+        address: current.fieldsPresent.address || present.address,
+        email: current.fieldsPresent.email || present.email,
+        emergency_contact: current.fieldsPresent.emergency_contact || present.emergency_contact,
+        photo: current.fieldsPresent.photo || present.photo,
+      },
+      datesPresent: {
+        birth_date: current.datesPresent.birth_date || datesPresent.birth_date,
+        baptism_date: current.datesPresent.baptism_date || datesPresent.baptism_date,
+      },
+    });
+  }
+  return snapshots;
+}
+
+function planDateChange(
+  before: PublisherLocal | undefined,
+  incoming: PublisherLocal,
+  field: PublisherLocalDateField,
+  datePresent: boolean,
+): PublisherLocalImportChange | null {
+  const incomingValue = incoming[field];
+  const existingValue = before?.[field];
+  if (incomingValue?.value) {
+    if (incomingValue.value === existingValue?.value) return null;
+    if (existingValue?.value && updatedAt(incomingValue) < updatedAt(existingValue)) return null;
+    return {
+      key: importChangeKey(incoming.publisher_id, field),
+      publisher_id: incoming.publisher_id,
+      action: existingValue?.value ? "update" : "add",
+      type: "date",
+      field,
+      value: incomingValue,
+    };
+  }
+  if (!datePresent || !existingValue?.value) return null;
+  return {
+    key: importChangeKey(incoming.publisher_id, field),
+    publisher_id: incoming.publisher_id,
+    action: "remove",
+    type: "date",
+    field,
+    value: existingValue,
+  };
+}
+
+function planEmergencyContactChanges(
+  before: PublisherLocal | undefined,
+  incoming: PublisherLocal,
+): PublisherLocalImportChange[] {
+  const incomingContacts = incoming.emergency_contact;
+  if (incomingContacts === undefined) return [];
+  const beforeContacts = before?.emergency_contact ?? [];
+  const beforeById = new Map(beforeContacts.map((contact) => [contact.id, contact]));
+  const incomingById = new Map(incomingContacts.map((contact) => [contact.id, contact]));
+  const changes: PublisherLocalImportChange[] = [];
+
+  for (const contact of incomingContacts) {
+    const previous = beforeById.get(contact.id);
+    if (!previous) {
+      changes.push({
+        key: importChangeKey(incoming.publisher_id, "emergency_contact", contact.id),
+        publisher_id: incoming.publisher_id,
+        action: "add",
+        type: "contact",
+        contact,
+      });
+      continue;
+    }
+
+    if (
+      !isEmergencyContactScalarEqual(previous, contact) &&
+      updatedAt(contact) >= updatedAt(previous)
+    ) {
+      changes.push({
+        key: importChangeKey(incoming.publisher_id, "emergency_contact", contact.id),
+        publisher_id: incoming.publisher_id,
+        action: "update",
+        type: "contact",
+        contact,
+      });
+    }
+
+    for (const field of ["phone", "email", "address"] as const) {
+      changes.push(
+        ...nestedDetailChanges(
+          incoming.publisher_id,
+          contact.id,
+          field,
+          previous[field] as PublisherLocalAnyDetailItem[] | undefined,
+          contact[field] as PublisherLocalAnyDetailItem[] | undefined,
+        ),
+      );
+    }
+  }
+
+  for (const contact of beforeContacts) {
+    if (!incomingById.has(contact.id)) {
+      changes.push({
+        key: importChangeKey(incoming.publisher_id, "emergency_contact", contact.id),
+        publisher_id: incoming.publisher_id,
+        action: "remove",
+        type: "contact",
+        contact,
+      });
+    }
+  }
+  return changes;
+}
+
+export function planPublisherLocalImport(
+  existing: PublisherLocal[],
+  records: PublisherLocal[],
+  beforeMap: Map<string, PublisherLocal> = normalizedPublisherLocalMap(existing),
+): PublisherLocalImportPlan[] {
+  const incomingMap = canonicalIncomingPublisherMap(records);
+  const plans: PublisherLocalImportPlan[] = [];
+
+  for (const [publisherId, snapshot] of incomingMap) {
+    const before = beforeMap.get(publisherId);
+    const incoming = snapshot.record;
+    const changes: PublisherLocalImportChange[] = [];
+
+    for (const field of ["birth_date", "baptism_date"] as const) {
+      const change = planDateChange(before, incoming, field, snapshot.datesPresent[field]);
+      if (change) changes.push(change);
+    }
+
+    for (const field of ["address", "phone", "email", "photo"] as const) {
+      if (!snapshot.fieldsPresent[field]) continue;
+      changes.push(
+        ...rootDetailChanges(
+          publisherId,
+          field,
+          before?.[field] as PublisherLocalAnyDetailItem[] | undefined,
+          incoming[field] as PublisherLocalAnyDetailItem[] | undefined,
+        ),
+      );
+    }
+
+    if (snapshot.fieldsPresent.emergency_contact) {
+      changes.push(...planEmergencyContactChanges(before, incoming));
+    }
+
+    plans.push({ publisher_id: publisherId, existing: before, incoming, changes });
+  }
+  return plans;
+}
+
 export function diffPublisherLocalRecords(
   existing: PublisherLocal[],
   records: PublisherLocal[],
-): PublisherLocalUpdatedFields[] {
-  const before_map = new Map(existing.map((doc) => [doc.publisher_id, doc]));
-  const after_map = new Map<string, PublisherLocal>();
+  beforeMap: Map<string, PublisherLocal> = normalizedPublisherLocalMap(existing),
+): PublisherLocalImportChange[] {
+  return planPublisherLocalImport(existing, records, beforeMap).flatMap((plan) => plan.changes);
+}
 
-  for (const raw of records) {
-    const incoming = normalizePublisherLocal(raw);
-    const current = after_map.get(incoming.publisher_id) ?? before_map.get(incoming.publisher_id);
-    after_map.set(
-      incoming.publisher_id,
-      current ? mergePublisherLocal(current, incoming) : incoming,
-    );
+function upsertOrRemoveItem<T extends { id: string }>(
+  items: T[],
+  item: T,
+  action: PublisherLocalImportAction,
+): T[] {
+  const index = items.findIndex((current) => current.id === item.id);
+  if (action === "remove") {
+    return index >= 0 ? items.filter((current) => current.id !== item.id) : items;
   }
+  if (index >= 0) {
+    const next = [...items];
+    next[index] = item;
+    return next;
+  }
+  return [...items, item];
+}
 
-  const updated: PublisherLocalUpdatedFields[] = [];
-  for (const [publisher_id, after] of after_map) {
-    const diff = diffSinglePublisherLocal(before_map.get(publisher_id), after);
-    if (diff) {
-      updated.push(diff);
+function applyDetailChange(
+  record: PublisherLocal,
+  change: Extract<PublisherLocalImportChange, { type: "detail" }>,
+): PublisherLocal {
+  const items = [...((record[change.field] ?? []) as unknown[])] as { id: string }[];
+  const next = upsertOrRemoveItem(items, change.item as { id: string }, change.action);
+  return { ...record, [change.field]: next } as PublisherLocal;
+}
+
+function applyContactChange(
+  record: PublisherLocal,
+  change: Extract<PublisherLocalImportChange, { type: "contact" }>,
+): PublisherLocal {
+  const contacts = [...(record.emergency_contact ?? [])];
+  const index = contacts.findIndex((contact) => contact.id === change.contact.id);
+  if (change.action === "remove") {
+    return {
+      ...record,
+      emergency_contact: contacts.filter((contact) => contact.id !== change.contact.id),
+    };
+  }
+  if (change.action === "add" || index < 0) {
+    return {
+      ...record,
+      emergency_contact:
+        index >= 0
+          ? contacts.map((contact) => (contact.id === change.contact.id ? change.contact : contact))
+          : [...contacts, change.contact],
+    };
+  }
+  const current = contacts[index];
+  if (!current) return record;
+  const next = [...contacts];
+  next[index] = {
+    ...current,
+    first_name: change.contact.first_name,
+    last_name: change.contact.last_name,
+    relationship: change.contact.relationship,
+    version: change.contact.version,
+  };
+  return { ...record, emergency_contact: next };
+}
+
+function applyContactDetailChange(
+  record: PublisherLocal,
+  change: Extract<PublisherLocalImportChange, { type: "contact_detail" }>,
+): PublisherLocal {
+  const contacts = [...(record.emergency_contact ?? [])];
+  const index = contacts.findIndex((contact) => contact.id === change.contact_id);
+  const contact = contacts[index];
+  if (!contact) return record;
+  const items = [...((contact[change.field] ?? []) as unknown[])] as { id: string }[];
+  const nextItems = upsertOrRemoveItem(items, change.item as { id: string }, change.action);
+  const nextContacts = [...contacts];
+  nextContacts[index] = { ...contact, [change.field]: nextItems };
+  return { ...record, emergency_contact: nextContacts };
+}
+
+function isItemAuditMetadataEqual(
+  a: {
+    version?: Version;
+    created_by?: string;
+    updated_by?: string;
+    created_at?: number;
+    updated_at?: number;
+  },
+  b: {
+    version?: Version;
+    created_by?: string;
+    updated_by?: string;
+    created_at?: number;
+    updated_at?: number;
+  },
+): boolean {
+  if (a.version || b.version) {
+    return Boolean(a.version && b.version && isVersionEqual(a.version, b.version));
+  }
+  return (
+    a.created_by === b.created_by &&
+    a.updated_by === b.updated_by &&
+    a.created_at === b.created_at &&
+    a.updated_at === b.updated_at
+  );
+}
+
+function mergeUnchangedItems<
+  T extends {
+    id: string;
+    version?: Version;
+    created_by?: string;
+    updated_by?: string;
+    created_at?: number;
+    updated_at?: number;
+  },
+>(
+  existing: T[] | undefined,
+  incoming: T[] | undefined,
+  isEqual: (a: T, b: T) => boolean,
+): T[] | undefined {
+  if (!existing || !incoming) return existing;
+  const incomingById = new Map(incoming.map((item) => [item.id, item]));
+  let changed = false;
+  const merged = existing.map((item) => {
+    const incomingItem = incomingById.get(item.id);
+    if (
+      incomingItem &&
+      isEqual(item, incomingItem) &&
+      updatedAt(incomingItem) >= updatedAt(item) &&
+      !isItemAuditMetadataEqual(item, incomingItem)
+    ) {
+      changed = true;
+      return incomingItem;
+    }
+    return item;
+  });
+  return changed ? merged : existing;
+}
+
+function mergeUnchangedDetailItems(
+  field: PublisherLocalRootDetailField | PublisherLocalNestedDetailField,
+  existing: PublisherLocalAnyDetailItem[] | undefined,
+  incoming: PublisherLocalAnyDetailItem[] | undefined,
+): PublisherLocalAnyDetailItem[] | undefined {
+  return mergeUnchangedItems(existing, incoming, (a, b) => isDetailItemEqual(field, a, b));
+}
+
+function mergeUnchangedDateMetadata(
+  existing: PublisherLocal["birth_date"],
+  incoming: PublisherLocal["birth_date"],
+): PublisherLocal["birth_date"] {
+  if (!existing?.value || !incoming?.value || existing.value !== incoming.value) {
+    return existing;
+  }
+  return updatedAt(incoming) >= updatedAt(existing) ? incoming : existing;
+}
+
+function mergeUnchangedContactMetadata(
+  existing: PublisherLocal["emergency_contact"],
+  incoming: PublisherLocal["emergency_contact"],
+): PublisherLocal["emergency_contact"] {
+  if (!existing || !incoming) return existing;
+  const incomingById = new Map(incoming.map((contact) => [contact.id, contact]));
+  let listChanged = false;
+  const merged = existing.map((contact) => {
+    const incomingContact = incomingById.get(contact.id);
+    if (!incomingContact) return contact;
+    let next = contact;
+    for (const field of ["phone", "email", "address"] as const) {
+      const mergedItems = mergeUnchangedDetailItems(
+        field,
+        contact[field] as PublisherLocalAnyDetailItem[] | undefined,
+        incomingContact[field] as PublisherLocalAnyDetailItem[] | undefined,
+      );
+      if (mergedItems !== contact[field]) {
+        if (next === contact) next = { ...contact };
+        (next as Record<string, unknown>)[field] = mergedItems;
+      }
+    }
+    if (
+      isEmergencyContactScalarEqual(contact, incomingContact) &&
+      updatedAt(incomingContact) >= updatedAt(contact) &&
+      !isVersionEqual(contact.version, incomingContact.version)
+    ) {
+      if (next === contact) next = { ...contact };
+      next.version = incomingContact.version;
+    }
+    if (next !== contact) listChanged = true;
+    return next;
+  });
+  return listChanged ? merged : existing;
+}
+
+function mergeUnchangedPublisherLocalMetadata(
+  existing: PublisherLocal,
+  incoming: PublisherLocal,
+): PublisherLocal {
+  return {
+    ...existing,
+    confidential_id: existing.confidential_id || incoming.confidential_id || "",
+    phone: mergeUnchangedDetailItems(
+      "phone",
+      existing.phone as PublisherLocalAnyDetailItem[] | undefined,
+      incoming.phone as PublisherLocalAnyDetailItem[] | undefined,
+    ) as PublisherLocal["phone"],
+    address: mergeUnchangedDetailItems(
+      "address",
+      existing.address as PublisherLocalAnyDetailItem[] | undefined,
+      incoming.address as PublisherLocalAnyDetailItem[] | undefined,
+    ) as PublisherLocal["address"],
+    email: mergeUnchangedDetailItems(
+      "email",
+      existing.email as PublisherLocalAnyDetailItem[] | undefined,
+      incoming.email as PublisherLocalAnyDetailItem[] | undefined,
+    ) as PublisherLocal["email"],
+    emergency_contact: mergeUnchangedContactMetadata(
+      existing.emergency_contact,
+      incoming.emergency_contact,
+    ),
+    photo: mergeUnchangedDetailItems(
+      "photo",
+      existing.photo as PublisherLocalAnyDetailItem[] | undefined,
+      incoming.photo as PublisherLocalAnyDetailItem[] | undefined,
+    ) as PublisherLocal["photo"],
+    birth_date: mergeUnchangedDateMetadata(existing.birth_date, incoming.birth_date),
+    baptism_date: mergeUnchangedDateMetadata(existing.baptism_date, incoming.baptism_date),
+    version: mergeDocVersion(existing.version, incoming.version),
+  };
+}
+
+function applyPublisherLocalImportChanges(
+  existing: PublisherLocal | undefined,
+  incoming: PublisherLocal,
+  changes: PublisherLocalImportChange[],
+): PublisherLocal {
+  let next: PublisherLocal = existing
+    ? mergeUnchangedPublisherLocalMetadata(existing, incoming)
+    : {
+        publisher_id: incoming.publisher_id,
+        confidential_id: incoming.confidential_id ?? "",
+        version: incoming.version,
+      };
+
+  for (const change of changes) {
+    switch (change.type) {
+      case "date":
+        next = { ...next, [change.field]: change.action === "remove" ? undefined : change.value };
+        break;
+      case "detail":
+        next = applyDetailChange(next, change);
+        break;
+      case "contact":
+        next = applyContactChange(next, change);
+        break;
+      case "contact_detail":
+        next = applyContactDetailChange(next, change);
+        break;
     }
   }
-  return updated;
+
+  if (existing) {
+    next.confidential_id = existing.confidential_id || incoming.confidential_id || "";
+    next.version = mergeDocVersion(existing.version, incoming.version);
+  }
+  return next;
+}
+
+function hasPublisherLocalDetails(record: PublisherLocal): boolean {
+  return Boolean(
+    record.phone?.length ||
+    record.address?.length ||
+    record.email?.length ||
+    record.emergency_contact?.length ||
+    record.photo?.length ||
+    record.birth_date?.value ||
+    record.baptism_date?.value,
+  );
+}
+
+function isVersionEqual(a: Version, b: Version): boolean {
+  return (
+    a.created_by === b.created_by &&
+    a.updated_by === b.updated_by &&
+    a.created_at === b.created_at &&
+    a.updated_at === b.updated_at
+  );
+}
+
+function hasPublisherLocalMetadataChanged(
+  existing: PublisherLocal,
+  merged: PublisherLocal,
+): boolean {
+  return (
+    existing.confidential_id !== merged.confidential_id ||
+    existing.phone !== merged.phone ||
+    existing.address !== merged.address ||
+    existing.email !== merged.email ||
+    existing.emergency_contact !== merged.emergency_contact ||
+    existing.photo !== merged.photo ||
+    existing.birth_date !== merged.birth_date ||
+    existing.baptism_date !== merged.baptism_date ||
+    !isVersionEqual(existing.version, merged.version)
+  );
 }
 
 export function parsePublisherLocalRecords(text: string): PublisherLocal[] {
   const parsed: unknown = JSON.parse(text);
-  if (Array.isArray(parsed)) {
-    return parsed as PublisherLocal[];
+  const list = Array.isArray(parsed)
+    ? parsed
+    : parsed &&
+        typeof parsed === "object" &&
+        "type" in parsed &&
+        parsed.type === "publisher-local" &&
+        "data" in parsed &&
+        Array.isArray(parsed.data)
+      ? (parsed.data as unknown[])
+      : null;
+  if (!list) {
+    throw new Error("Invalid file format: expected publisher-local data");
   }
-  if (
-    parsed &&
-    typeof parsed === "object" &&
-    "type" in parsed &&
-    parsed.type === "publisher-local" &&
-    "data" in parsed &&
-    Array.isArray(parsed.data)
-  ) {
-    return parsed.data as PublisherLocal[];
+  if (!list.every(isPublisherLocalRecord)) {
+    throw new Error("Invalid file format: record is missing a publisher_id");
   }
-  throw new Error("Invalid file format: expected publisher-local data");
+  validatePublisherLocalImportRecords(list);
+  return list;
 }
 
 /**
- * Merges records into the local collection. Incoming records are matched by
- * `publisher_id`; conflicting values resolve to the most recently updated
- * (`updated_at`) value, and locally-only records are left untouched.
+ * Reconciles records into the local collection. Additions and updates are
+ * applied unless excluded; removals are applied only when explicitly included.
+ * Conflicting additions/updates still resolve to the most recently updated
+ * (`updated_at`) value, and locally-only publisher records are left untouched.
  */
 export async function importPublisherLocalRecords(
   records: PublisherLocal[],
-): Promise<PublisherLocalUpdatedFields[]> {
-  const existing = await rxdb.publisher.find().exec();
-  const existing_list = existing.map((doc) => doc.toJSON() as PublisherLocal);
-  const updated = diffPublisherLocalRecords(existing_list, records);
-  const existing_map = new Map(existing_list.map((doc) => [doc.publisher_id, doc]));
+  options: PublisherLocalImportOptions = {},
+): Promise<PublisherLocalImportChange[]> {
+  const existingDocs = await rxdb.publisher.find().exec();
+  const existingList = existingDocs.map((doc) =>
+    normalizePublisherLocal(doc.toJSON() as PublisherLocal),
+  );
+  const existingMap = new Map(existingList.map((doc) => [doc.publisher_id, doc]));
+  const plans = planPublisherLocalImport(existingList, records, existingMap);
+  const applied: PublisherLocalImportChange[] = [];
+  const inserts: PublisherLocal[] = [];
 
-  const inserts = new Map<string, PublisherLocal>();
-  for (const raw of records) {
-    const incoming = normalizePublisherLocal(raw);
-    const current = existing_map.get(incoming.publisher_id) ?? inserts.get(incoming.publisher_id);
-    if (!current) {
-      inserts.set(incoming.publisher_id, incoming);
-    } else if (existing_map.has(incoming.publisher_id)) {
-      const merged = mergePublisherLocal(current, incoming);
+  for (const plan of plans) {
+    const selected = plan.changes.filter((change) =>
+      isPublisherLocalImportChangeSelected(change, options),
+    );
+
+    if (plan.existing) {
+      if (selected.length === 0) {
+        const metadata = mergeUnchangedPublisherLocalMetadata(plan.existing, plan.incoming);
+        if (hasPublisherLocalMetadataChanged(plan.existing, metadata)) {
+          await rxdb.publisher.upsert(metadata);
+        }
+        continue;
+      }
+      const merged = applyPublisherLocalImportChanges(plan.existing, plan.incoming, selected);
       await rxdb.publisher.upsert(merged);
-      existing_map.set(incoming.publisher_id, merged);
-    } else {
-      inserts.set(incoming.publisher_id, mergePublisherLocal(current, incoming));
+      applied.push(...selected);
+      continue;
+    }
+
+    if (selected.length > 0) {
+      inserts.push(applyPublisherLocalImportChanges(undefined, plan.incoming, selected));
+      applied.push(...selected);
+    } else if (!hasPublisherLocalDetails(plan.incoming)) {
+      inserts.push(plan.incoming);
     }
   }
-  if (inserts.size > 0) {
-    const result = await rxdb.publisher.bulkInsert([...inserts.values()]);
+
+  if (inserts.length > 0) {
+    const result = await rxdb.publisher.bulkInsert(inserts);
     if (result.error.length > 0) {
       throw new Error(`Failed to import ${result.error.length} publisher record(s)`);
     }
   }
-  return updated;
+  return applied;
 }
 
-export async function importPublisherLocalData(file: File): Promise<PublisherLocalUpdatedFields[]> {
+export async function importPublisherLocalData(file: File): Promise<PublisherLocalImportChange[]> {
   const text = await file.text();
   const data = parsePublisherLocalRecords(text);
   return importPublisherLocalRecords(data);
-}
-
-export function generateExportFilename(): string {
-  const date = new Date().toISOString().split("T")[0];
-  return `publisher-local-${date}.json`;
 }

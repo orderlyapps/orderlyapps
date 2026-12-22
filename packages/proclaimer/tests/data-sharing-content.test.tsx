@@ -46,6 +46,17 @@ vi.mock(
   "../src/feature/publisher-local/components/import-preview-list/import-preview-list.tsx",
   () => ({
     ImportPreviewList: () => <div>Import preview</div>,
+    usePublisherLocalImportPreview: () => ({
+      items: [],
+      is_loading: false,
+      is_error: false,
+      excluded_change_keys: new Set(),
+      selected_change_count: 0,
+      selected_removal_count: 0,
+      toggleChange: () => {},
+      selectAll: () => {},
+      deselectAll: () => {},
+    }),
   }),
 );
 

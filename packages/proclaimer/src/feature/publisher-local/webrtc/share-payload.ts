@@ -1,4 +1,8 @@
-import { isPublisherLocalRecord, type PublisherLocal } from "../schemas/publisher-local.ts";
+import {
+  isPublisherLocalRecord,
+  validatePublisherLocalImportRecords,
+  type PublisherLocal,
+} from "../schemas/publisher-local.ts";
 
 /**
  * Wire payload sent over the WebRTC data channel. The shape is part of the
@@ -31,5 +35,6 @@ export function parseSharePayloadRecords(payload: unknown): PublisherLocal[] {
   if (!Array.isArray(data) || !data.every(isPublisherLocalRecord)) {
     throw new Error("Received publisher data is invalid");
   }
+  validatePublisherLocalImportRecords(data);
   return data;
 }
