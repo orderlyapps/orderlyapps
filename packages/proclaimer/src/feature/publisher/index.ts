@@ -15,6 +15,20 @@ export {
 } from "./utils/stored-publisher.ts";
 export { useStoredPublisher } from "./utils/use-stored-publisher.ts";
 export { PublisherNameInput } from "./components/publisher-name-input/publisher-name-input.tsx";
+export { PublisherNameModal } from "./components/publisher-name-modal/PublisherNameModal.tsx";
+export type { PublisherNameInput as PublisherNameModalInput } from "./components/publisher-name-modal/PublisherNameModal.tsx";
+export {
+  familyHeadLabel,
+  familyHeadOptions,
+  GENDER_LABELS,
+  isArchived,
+  isRemoved,
+  publisherGenderOptions,
+  publisherStandingLabel,
+  publisherStandingOptions,
+  publisherTypeLabel,
+  publisherTypeOptions,
+} from "./utils/publisher-fields.ts";
 export { AddPublisherModal } from "./components/add-publisher-modal/AddPublisherModal.tsx";
 export { Publishers } from "./components/publishers/Publishers.tsx";
 export {
