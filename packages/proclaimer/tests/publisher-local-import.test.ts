@@ -28,7 +28,9 @@ vi.mock("@amodeo/proclaimer/database/rxdb/database", () => ({
 }));
 
 import {
+  buildPublisherLocalCsv,
   diffPublisherLocalRecords,
+  generateCsvFilename,
   generateExportFilename,
   importPublisherLocalRecords,
   normalizePublisherLocal,
@@ -599,5 +601,81 @@ test("export filenames use local date and time with the publishers extension", (
   expect(generateExportFilename(new Date(2025, 0, 2, 3, 4, 5))).toBe(
     "publisher-local-2025-01-02-03-04-05.publishers",
   );
+  expect(generateCsvFilename(new Date(2025, 0, 2, 3, 4, 5))).toBe(
+    "publisher-local-2025-01-02-03-04-05.csv",
+  );
   expect(PUBLISHER_LOCAL_FILE_ACCEPT).toBe(".publishers,.ord,.json,.txt");
+});
+
+test("buildPublisherLocalCsv flattens selected fields into escaped CSV rows", () => {
+  const csv = buildPublisherLocalCsv(
+    [
+      record({
+        phone: [
+          { id: "p1", number: "+61 412 345 678", label: "Mobile", version: version() },
+          { id: "p2", number: "", label: "Fax", version: version() },
+        ],
+        email: [
+          { id: "e1", address: "a@b.c", label: "Home", version: version() },
+          { id: "e2", address: "", label: "Work", version: version() },
+        ],
+        address: [
+          {
+            id: "a1",
+            label: "Home",
+            unit_number: "4",
+            house_number: "12",
+            street: "11111111-1111-4111-8111-111111111111",
+            suburb: "22222222-2222-4222-8222-222222222222",
+            version: version(),
+          },
+          { id: "a2", label: "Empty", version: version() },
+        ],
+        emergency_contact: [
+          {
+            id: "c1",
+            first_name: "Jane",
+            last_name: "Doe",
+            relationship: "Wife",
+            phone: [{ id: "cp1", number: "123", label: "", version: version() }],
+            version: version(),
+          },
+        ],
+        photo: [
+          {
+            id: "ph1",
+            label: "Front",
+            data: "BASE64DATA",
+            mime_type: "image/jpeg",
+            created_by: "",
+            updated_by: "",
+            created_at: 0,
+            updated_at: 0,
+          },
+        ],
+        birth_date: { value: "1990-05-01", version: version() },
+      }),
+      record({ publisher_id: "pub-2", confidential_id: "conf-2" }),
+    ],
+    ["phone", "address", "email", "emergency_contact", "photo", "birth_date"],
+    {
+      publisherNames: new Map([
+        ["pub-1", "Smith, John"],
+        ["pub-2", "=1+1"],
+      ]),
+      streets: [{ id: "11111111-1111-4111-8111-111111111111", name: "Example Street" }],
+      suburbs: [{ id: "22222222-2222-4222-8222-222222222222", name: "Springfield" }],
+    },
+  );
+
+  const lines = csv.trimEnd().split("\n");
+  expect(lines[0]).toBe(
+    "publisher_id,name,Phone numbers,Addresses,Email addresses,Emergency contacts,Photos,Birth date",
+  );
+  expect(lines[1]).toBe(
+    'pub-1,"Smith, John",Mobile: +61 412 345 678,Home: 4/12 Example Street Springfield,Home: a@b.c,Jane Doe - Wife — 123,Front,1990-05-01',
+  );
+  // Formula-leading cells are neutralized; empty labeled items are dropped.
+  expect(lines[2]).toBe("pub-2,'=1+1,,,,,,");
+  expect(csv).not.toContain("BASE64DATA");
 });

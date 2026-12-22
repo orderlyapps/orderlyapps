@@ -126,6 +126,171 @@ export function generateExportFilename(now = new Date()): string {
   return `publisher-local-${date}-${time}.publishers`;
 }
 
+export function generateCsvFilename(now = new Date()): string {
+  return generateExportFilename(now).replace(/\.publishers$/, ".csv");
+}
+
+export interface PublisherLocalCsvNameLookup {
+  id?: string;
+  name: string;
+}
+
+export interface PublisherLocalCsvOptions {
+  /** publisher_id → display name, resolved by the caller from the publisher collection. */
+  publisherNames?: ReadonlyMap<string, string>;
+  suburbs?: readonly PublisherLocalCsvNameLookup[];
+  streets?: readonly PublisherLocalCsvNameLookup[];
+}
+
+const CSV_FIELD_HEADERS: Record<OptionalPublisherExportField, string> = {
+  phone: "Phone numbers",
+  address: "Addresses",
+  email: "Email addresses",
+  emergency_contact: "Emergency contacts",
+  photo: "Photos",
+  birth_date: "Birth date",
+  baptism_date: "Baptism date",
+};
+
+const CSV_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function resolveCsvName(
+  value: string | undefined,
+  lookup: readonly PublisherLocalCsvNameLookup[],
+): string | undefined {
+  if (!value) return undefined;
+  if (CSV_UUID_RE.test(value)) {
+    return lookup.find((entry) => entry.id === value)?.name ?? value;
+  }
+  return value;
+}
+
+function formatCsvAddress(
+  entry: PublisherLocalAddress,
+  suburbs: readonly PublisherLocalCsvNameLookup[],
+  streets: readonly PublisherLocalCsvNameLookup[],
+): string {
+  const numberPart =
+    entry.unit_number && entry.house_number
+      ? `${entry.unit_number}/${entry.house_number}`
+      : entry.unit_number || entry.house_number;
+  const parts = [
+    numberPart,
+    resolveCsvName(entry.street, streets),
+    resolveCsvName(entry.suburb, suburbs),
+  ].filter(Boolean);
+  if (parts.length > 0) return parts.join(" ");
+  return entry.coordinates && entry.coordinates.length >= 2
+    ? `${entry.coordinates[1]}, ${entry.coordinates[0]}`
+    : "";
+}
+
+function labeled(value: string | undefined, content: string): string {
+  return value ? `${value}: ${content}` : content;
+}
+
+function formatCsvPhones(phones: PublisherLocal["phone"]): string[] {
+  return (phones ?? [])
+    .filter((phone) => phone.number.length > 0)
+    .map((phone) => labeled(phone.label, phone.number));
+}
+
+function formatCsvAddresses(
+  addresses: PublisherLocal["address"],
+  suburbs: readonly PublisherLocalCsvNameLookup[],
+  streets: readonly PublisherLocalCsvNameLookup[],
+): string[] {
+  return (addresses ?? [])
+    .map((address) => ({
+      label: address.label,
+      content: formatCsvAddress(address, suburbs, streets),
+    }))
+    .filter((item) => item.content.length > 0)
+    .map((item) => labeled(item.label, item.content));
+}
+
+function formatCsvEmails(emails: PublisherLocal["email"]): string[] {
+  return (emails ?? [])
+    .filter((email) => email.address.length > 0)
+    .map((email) => labeled(email.label, email.address));
+}
+
+function formatCsvContact(
+  contact: PublisherLocalEmergencyContact,
+  suburbs: readonly PublisherLocalCsvNameLookup[],
+  streets: readonly PublisherLocalCsvNameLookup[],
+): string {
+  const name = `${contact.first_name} ${contact.last_name}`.trim();
+  const description = contact.relationship ? `${name} - ${contact.relationship}` : name;
+  const details = [
+    ...formatCsvPhones(contact.phone),
+    ...formatCsvEmails(contact.email),
+    ...formatCsvAddresses(contact.address, suburbs, streets),
+  ];
+  if (details.length === 0) return description || "Emergency contact";
+  return description ? `${description} — ${details.join(" • ")}` : details.join(" • ");
+}
+
+function formatCsvField(
+  field: OptionalPublisherExportField,
+  record: PublisherLocal,
+  options: PublisherLocalCsvOptions,
+): string {
+  const suburbs = options.suburbs ?? [];
+  const streets = options.streets ?? [];
+  switch (field) {
+    case "phone":
+      return formatCsvPhones(record.phone).join("; ");
+    case "address":
+      return formatCsvAddresses(record.address, suburbs, streets).join("; ");
+    case "email":
+      return formatCsvEmails(record.email).join("; ");
+    case "emergency_contact":
+      return (record.emergency_contact ?? [])
+        .map((contact) => formatCsvContact(contact, suburbs, streets))
+        .join("; ");
+    case "photo":
+      return (record.photo ?? []).map((photo) => photo.label || "Photo").join("; ");
+    case "birth_date":
+      return record.birth_date?.value ?? "";
+    case "baptism_date":
+      return record.baptism_date?.value ?? "";
+  }
+}
+
+const CSV_FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const CSV_NUMERIC_VALUE_RE = /^[+-]?\d/;
+
+function escapeCsvCell(value: string): string {
+  // Neutralize spreadsheet formula injection: Excel/Sheets evaluate cells
+  // starting with =, +, -, or @. Numeric-looking values (e.g. "+61 …" phone
+  // numbers) are left alone so they still display correctly.
+  const sanitized =
+    CSV_FORMULA_PREFIX_RE.test(value) && !CSV_NUMERIC_VALUE_RE.test(value) ? `'${value}` : value;
+  return /[",\n\r]/.test(sanitized) ? `"${sanitized.replace(/"/g, '""')}"` : sanitized;
+}
+
+/**
+ * Flattens publisher-local records into a spreadsheet-friendly CSV — one row
+ * per publisher, one column per selected detail field. Multi-value fields are
+ * joined with "; "; photo binary data is never exported (labels only).
+ */
+export function buildPublisherLocalCsv(
+  records: PublisherLocal[],
+  selectedOptionalFields: readonly OptionalPublisherExportField[],
+  options: PublisherLocalCsvOptions = {},
+): string {
+  const selected = new Set(selectedOptionalFields);
+  const fields = OPTIONAL_PUBLISHER_EXPORT_FIELDS.filter((field) => selected.has(field));
+  const header = ["publisher_id", "name", ...fields.map((field) => CSV_FIELD_HEADERS[field])];
+  const rows = records.map((record) => [
+    record.publisher_id,
+    options.publisherNames?.get(record.publisher_id) ?? record.publisher_id,
+    ...fields.map((field) => formatCsvField(field, record, options)),
+  ]);
+  return `${[header, ...rows].map((row) => row.map(escapeCsvCell).join(",")).join("\n")}\n`;
+}
+
 function emptyVersion(): Version {
   return { created_by: "", updated_by: "", created_at: 0, updated_at: 0 };
 }

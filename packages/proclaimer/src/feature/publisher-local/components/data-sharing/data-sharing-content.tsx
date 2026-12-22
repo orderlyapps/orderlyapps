@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLiveQuery } from "@tanstack/react-db";
 import {
   IonActionSheet,
   IonCheckbox,
@@ -12,14 +13,23 @@ import {
   useIonAlert,
 } from "@ionic/react";
 import { useAuthSession } from "@amodeo/proclaimer/feature/permission";
+import {
+  getPublisherDisplayName,
+  publisherCollection,
+  type Publisher,
+} from "@amodeo/proclaimer/feature/publisher";
+import { suburbCollection, streetCollection } from "@amodeo/proclaimer/feature/territory";
 import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { downloadBlob, shareFileBlob } from "@amodeo/proclaimer/util/shareFile";
-import { downloadOutline, shareOutline } from "ionicons/icons";
+import { downloadOutline, gridOutline, shareOutline } from "ionicons/icons";
 import {
+  buildPublisherLocalCsv,
   createPublisherLocalExporter,
+  generateCsvFilename,
   generateExportFilename,
   importPublisherLocalRecords,
+  loadPublisherLocalRecordsForExport,
   OPTIONAL_PUBLISHER_EXPORT_FIELDS,
   type OptionalPublisherExportField,
   parsePublisherLocalRecords,
@@ -77,6 +87,12 @@ export function DataSharingContent() {
   const session = useAuthSession();
   const can_share = !!session && !session.user.is_anonymous;
   const import_preview = usePublisherLocalImportPreview(parsed_records);
+
+  // Lookup data for the CSV export — publisher names and territory names make
+  // the spreadsheet readable; the local records themselves stay authoritative.
+  const publishers_query = useLiveQuery((q) => q.from({ p: publisherCollection }), []);
+  const suburbs_query = useLiveQuery((q) => q.from({ s: suburbCollection }), []);
+  const streets_query = useLiveQuery((q) => q.from({ st: streetCollection }), []);
 
   // An open sharing session belongs to the signed-in user — signing out
   // mid-transfer must close it, and it must not reopen on the next sign-in.
@@ -233,6 +249,31 @@ export function DataSharingContent() {
     } else {
       downloadBlob(export_file, filename);
       setExportResult("Exported publisher data to file.");
+    }
+  }
+
+  async function handleExportCsv() {
+    setExportError(null);
+    setExportResult(null);
+    try {
+      const records = await loadPublisherLocalRecordsForExport();
+      const publisher_names = new Map(
+        ((publishers_query.data ?? []) as Publisher[])
+          .filter((publisher) => publisher.id)
+          .map((publisher) => [
+            publisher.id as string,
+            getPublisherDisplayName(publisher, "last_first_middle"),
+          ]),
+      );
+      const csv = buildPublisherLocalCsv(records, [...selected_export_fields], {
+        publisherNames: publisher_names,
+        suburbs: (suburbs_query.data ?? []) as { id?: string; name: string }[],
+        streets: (streets_query.data ?? []) as { id?: string; name: string }[],
+      });
+      downloadBlob(new Blob([csv], { type: "text/csv" }), generateCsvFilename());
+      setExportResult("Exported publisher data to CSV.");
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Export failed");
     }
   }
 
@@ -423,9 +464,14 @@ export function DataSharingContent() {
         header="Export publisher data"
         buttons={[
           {
-            text: "Download",
+            text: "Download file",
             icon: downloadOutline,
             handler: () => handleExportFile("download"),
+          },
+          {
+            text: "Download CSV",
+            icon: gridOutline,
+            handler: () => void handleExportCsv(),
           },
           {
             text: "Share",

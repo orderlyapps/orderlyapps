@@ -5,6 +5,17 @@ import { DataSharingContent } from "../src/feature/publisher-local/components/da
 const state = vi.hoisted(() => ({ session: undefined as any }));
 vi.mock("@amodeo/proclaimer/feature/permission", () => ({ useAuthSession: () => state.session }));
 vi.mock("@amodeo/proclaimer/database/rxdb/database", () => ({ rxdb: {} }));
+vi.mock("@tanstack/react-db", () => ({
+  useLiveQuery: () => ({ data: [], isLoading: false, isError: false }),
+}));
+vi.mock("@amodeo/proclaimer/feature/publisher", () => ({
+  publisherCollection: {},
+  getPublisherDisplayName: (publisher: any) => `${publisher.last_name}, ${publisher.first_name}`,
+}));
+vi.mock("@amodeo/proclaimer/feature/territory", () => ({
+  suburbCollection: {},
+  streetCollection: {},
+}));
 vi.mock("@amodeo/proclaimer/ui/components/layout/space/Space", () => ({ Space: () => null }));
 vi.mock("@amodeo/proclaimer/ui/components/inputs/button/text/TextButton", () => ({
   TextButton: ({
