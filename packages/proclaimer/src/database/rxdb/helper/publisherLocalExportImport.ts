@@ -39,8 +39,8 @@ export const OPTIONAL_PUBLISHER_EXPORT_FIELDS = [
 
 export type OptionalPublisherExportField = (typeof OPTIONAL_PUBLISHER_EXPORT_FIELDS)[number];
 
-/** File extensions accepted by the import picker (.ord is the legacy proclaimer export). */
-export const PUBLISHER_LOCAL_FILE_ACCEPT = ".ord,.json";
+/** File extensions accepted by the import picker (.ord/.json are legacy exports; .txt is share-compatible). */
+export const PUBLISHER_LOCAL_FILE_ACCEPT = ".publishers,.ord,.json,.txt";
 
 /**
  * Reduces records to the always-included identity fields plus the selected
@@ -105,7 +105,7 @@ export function createPublisherLocalExporter(
           selectedOptionalFields,
         ),
       ],
-      { type: "application/json" },
+      { type: "text/plain" },
     );
 }
 
@@ -119,9 +119,11 @@ export async function loadPublisherLocalRecordsForExport(): Promise<PublisherLoc
   return docs.map((doc) => normalizePublisherLocal(doc.toJSON() as PublisherLocal));
 }
 
-export function generateExportFilename(): string {
-  const date = new Date().toISOString().split("T")[0];
-  return `publisher-local-${date}.json`;
+export function generateExportFilename(now = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  const date = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const time = `${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
+  return `publisher-local-${date}-${time}.publishers`;
 }
 
 function emptyVersion(): Version {

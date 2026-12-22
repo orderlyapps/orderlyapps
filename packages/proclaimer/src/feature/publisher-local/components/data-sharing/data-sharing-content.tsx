@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  IonActionSheet,
   IonCheckbox,
   IonItem,
   IonLabel,
@@ -13,6 +14,8 @@ import {
 import { useAuthSession } from "@amodeo/proclaimer/feature/permission";
 import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
+import { downloadBlob, shareFileBlob } from "@amodeo/proclaimer/util/shareFile";
+import { downloadOutline, shareOutline } from "ionicons/icons";
 import {
   createPublisherLocalExporter,
   generateExportFilename,
@@ -54,6 +57,7 @@ export function DataSharingContent() {
   const [segment, setSegment] = useState<TransferSegment>("import");
   const [send_open, setSendOpen] = useState(false);
   const [receive_open, setReceiveOpen] = useState(false);
+  const [export_action_sheet_open, setExportActionSheetOpen] = useState(false);
 
   const [file_name, setFileName] = useState<string | null>(null);
   const [reading_file, setReadingFile] = useState(false);
@@ -65,7 +69,8 @@ export function DataSharingContent() {
   const [selected_export_fields, setSelectedExportFields] = useState<
     ReadonlySet<OptionalPublisherExportField>
   >(new Set(OPTIONAL_PUBLISHER_EXPORT_FIELDS));
-  const [exporting, setExporting] = useState(false);
+  const [export_file, setExportFile] = useState<Blob | null>(null);
+  const [export_file_loading, setExportFileLoading] = useState(false);
   const [export_result, setExportResult] = useState<string | null>(null);
   const [export_error, setExportError] = useState<string | null>(null);
 
@@ -80,6 +85,34 @@ export function DataSharingContent() {
     setSendOpen(false);
     setReceiveOpen(false);
   }, [can_share]);
+
+  useEffect(() => {
+    if (segment !== "export") {
+      setExportFile(null);
+      setExportFileLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setExportFile(null);
+    setExportFileLoading(true);
+    setExportError(null);
+    void (async () => {
+      try {
+        const exporter = createPublisherLocalExporter([...selected_export_fields]);
+        const blob = await exporter();
+        if (!cancelled) setExportFile(blob);
+      } catch (err) {
+        if (!cancelled) {
+          setExportError(err instanceof Error ? err.message : "Export failed");
+        }
+      } finally {
+        if (!cancelled) setExportFileLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [segment, selected_export_fields]);
 
   // Shared entry point for file and WebRTC sources — both feed the same
   // preview flow, so received data gets the same review UX.
@@ -184,29 +217,22 @@ export function DataSharingContent() {
     setExportResult(null);
   }
 
-  async function handleExportToFile() {
-    setExporting(true);
+  function handleExportFile(action: "download" | "share") {
+    if (!export_file || export_file_loading) return;
     setExportError(null);
     setExportResult(null);
-    try {
-      const exporter = createPublisherLocalExporter([...selected_export_fields]);
-      const blob = await exporter();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = generateExportFilename();
-      document.body.appendChild(anchor);
-      try {
-        anchor.click();
-      } finally {
-        document.body.removeChild(anchor);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+    const filename = generateExportFilename();
+    if (action === "share") {
+      void shareFileBlob(export_file, filename, "Publisher data", `${filename}.txt`)
+        .then(() => setExportResult("Publisher data file is ready."))
+        .catch((err) => {
+          if (!(err instanceof Error && err.name === "AbortError")) {
+            setExportError(err instanceof Error ? err.message : "Export failed");
+          }
+        });
+    } else {
+      downloadBlob(export_file, filename);
       setExportResult("Exported publisher data to file.");
-    } catch (err) {
-      setExportError(err instanceof Error ? err.message : "Export failed");
-    } finally {
-      setExporting(false);
     }
   }
 
@@ -282,10 +308,10 @@ export function DataSharingContent() {
             ))}
           </IonList>
           <TextButton
-            label={exporting ? "Exporting…" : "Export to file"}
+            label={export_file_loading ? "Preparing export…" : "Export file"}
             fill="outline"
-            disabled={exporting}
-            on_click={() => void handleExportToFile()}
+            disabled={export_file_loading || !export_file}
+            on_click={() => setExportActionSheetOpen(true)}
           />
           {renderShareControl(
             <TextButton
@@ -392,6 +418,24 @@ export function DataSharingContent() {
         </>
       )}
 
+      <IonActionSheet
+        isOpen={export_action_sheet_open}
+        header="Export publisher data"
+        buttons={[
+          {
+            text: "Download",
+            icon: downloadOutline,
+            handler: () => handleExportFile("download"),
+          },
+          {
+            text: "Share",
+            icon: shareOutline,
+            handler: () => handleExportFile("share"),
+          },
+          { text: "Cancel", role: "cancel" },
+        ]}
+        onDidDismiss={() => setExportActionSheetOpen(false)}
+      />
       <SendModal
         is_open={send_open}
         onClose={() => setSendOpen(false)}

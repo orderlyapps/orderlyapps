@@ -76,6 +76,9 @@ test.each([null, { user: { is_anonymous: true } }])(
     ).toBe("/settings/profile");
     // File import stays available without sign-in.
     expect(screen.getByRole("button", { name: "Select file" })).toBeTruthy();
+    expect(document.querySelector('input[type="file"]')?.getAttribute("accept")).toBe(
+      ".publishers,.ord,.json,.txt",
+    );
   },
 );
 
@@ -104,7 +107,7 @@ test("signed-in users can start sending from the export view", async () => {
   const sendButton = await screen.findByRole("button", { name: "Send to another device" });
   fireEvent.click(sendButton);
   expect(screen.getByText("Send session")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Export to file" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Export file" })).toBeTruthy();
 });
 
 test("received records feed the import preview in the import view", async () => {

@@ -29,9 +29,11 @@ vi.mock("@amodeo/proclaimer/database/rxdb/database", () => ({
 
 import {
   diffPublisherLocalRecords,
+  generateExportFilename,
   importPublisherLocalRecords,
   normalizePublisherLocal,
   parsePublisherLocalRecords,
+  PUBLISHER_LOCAL_FILE_ACCEPT,
 } from "../src/database/rxdb/helper/publisherLocalExportImport.ts";
 import type {
   PublisherLocal,
@@ -591,4 +593,11 @@ test("publisher local import validation rejects malformed emergency contacts", (
   expect(() => diffPublisherLocalRecords([], missing_name)).toThrow(
     "emergency_contact[0].first_name must be a string",
   );
+});
+
+test("export filenames use local date and time with the publishers extension", () => {
+  expect(generateExportFilename(new Date(2025, 0, 2, 3, 4, 5))).toBe(
+    "publisher-local-2025-01-02-03-04-05.publishers",
+  );
+  expect(PUBLISHER_LOCAL_FILE_ACCEPT).toBe(".publishers,.ord,.json,.txt");
 });
