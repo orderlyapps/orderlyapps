@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useLocation } from "react-router-dom";
-import { IonItem, IonLabel, IonList } from "@ionic/react";
+import { IonItem, IonList } from "@ionic/react";
 import { publisherCollection } from "@amodeo/proclaimer/feature/publisher";
 import { MultiColumnList } from "@amodeo/proclaimer/ui/components/display/multi-column-list/MultiColumnList";
 import { Spinner } from "@amodeo/proclaimer/ui/components/display/spinner/Spinner";
@@ -9,27 +8,12 @@ import { Body } from "@amodeo/proclaimer/ui/components/display/text/body/Body";
 import { getStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
-import { usePresets } from "@amodeo/proclaimer/feature/secretary";
+import { defaultPresets, DEFAULT_PRESET_ID } from "@amodeo/proclaimer/feature/secretary";
 import { filterPublishers } from "@amodeo/proclaimer/feature/secretary";
-import { FilterSelectModal } from "@amodeo/proclaimer/feature/secretary";
-import { Heading } from "@amodeo/proclaimer/ui/components/display/text/heading/Heading";
-import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
 
 export function AllPublishersContent({ searchTerm }: { searchTerm: string }) {
   const { has_elder, has_congregation_admin, is_super_admin } = usePermissions();
   const can_view_details = has_elder || has_congregation_admin || is_super_admin;
-  const [is_filter_modal_open, set_is_filter_modal_open] = useState(false);
-
-  const {
-    presets,
-    active_preset,
-    is_default_active,
-    selectPreset,
-    createPreset,
-    renamePreset,
-    deletePreset,
-    updatePreset,
-  } = usePresets();
   const location = useLocation();
   const congregation_id = getStoredCongregation()?.id;
 
@@ -41,9 +25,13 @@ export function AllPublishersContent({ searchTerm }: { searchTerm: string }) {
     return <Spinner />;
   }
 
+  const default_filter =
+    defaultPresets.find((preset) => preset.id === DEFAULT_PRESET_ID)?.filter ??
+    defaultPresets[0].filter;
+
   const publishers = filterPublishers(
     (data ?? []).filter((p) => p.congregation_id === congregation_id),
-    active_preset.filter,
+    default_filter,
   ).filter((p) => getPublisherDisplayName(p).toLowerCase().includes(searchTerm.toLowerCase()));
 
   const detail_path = location.pathname.startsWith("/home")
@@ -52,17 +40,7 @@ export function AllPublishersContent({ searchTerm }: { searchTerm: string }) {
 
   return (
     <>
-      <TextButton
-        label="Filter"
-        fill="outline"
-        expand="block"
-        on_click={() => set_is_filter_modal_open(true)}
-      />
-
       <IonItem lines="none">
-        <IonLabel>
-          <Heading>{active_preset.name}</Heading>
-        </IonLabel>
         <div slot="end">
           <Body color="medium">{publishers.length}</Body>
         </div>
@@ -91,20 +69,6 @@ export function AllPublishersContent({ searchTerm }: { searchTerm: string }) {
           />
         </IonList>
       )}
-      <FilterSelectModal
-        is_open={is_filter_modal_open}
-        presets={presets}
-        active_preset={active_preset}
-        is_default_active={is_default_active}
-        on_select_preset={selectPreset}
-        on_create_preset={createPreset}
-        on_rename_preset={renamePreset}
-        on_delete_preset={deletePreset}
-        on_change={(filter) => {
-          updatePreset(filter);
-        }}
-        on_dismiss={() => set_is_filter_modal_open(false)}
-      />
     </>
   );
 }
