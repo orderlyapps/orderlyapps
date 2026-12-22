@@ -30,7 +30,7 @@ export function TextButton({
       disabled={disabled}
       onClick={on_click}
       className="ion-margin-horizontal"
-      style={{ maxWidth: 360, marginInline: "auto" }}
+      style={{ width: "100%", maxWidth: 360, marginInline: "auto" }}
     >
       {icon && <IonIcon slot="start" icon={icon} />}
       {label}

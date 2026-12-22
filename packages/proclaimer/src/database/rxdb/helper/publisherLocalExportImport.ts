@@ -31,32 +31,72 @@ export const OPTIONAL_PUBLISHER_EXPORT_FIELDS = [
 export type OptionalPublisherExportField = (typeof OPTIONAL_PUBLISHER_EXPORT_FIELDS)[number];
 
 /**
+ * Reduces records to the always-included identity fields plus the selected
+ * optional details. Selected fields that a record lacks are written
+ * explicitly (empty array / empty date) so receivers that support removals
+ * treat them as authoritative; unselected fields are omitted entirely so
+ * every receiver leaves its existing data for them untouched.
+ */
+export function filterPublisherLocalExportFields(
+  records: PublisherLocal[],
+  selectedOptionalFields: readonly OptionalPublisherExportField[],
+): PublisherLocal[] {
+  const allowedKeys = new Set<keyof PublisherLocal>([
+    ...ALWAYS_EXPORTED_PUBLISHER_FIELDS,
+    ...selectedOptionalFields,
+  ]);
+  return records.map((record) => {
+    const filtered: Partial<PublisherLocal> = {};
+    for (const key of Object.keys(record) as (keyof PublisherLocal)[]) {
+      if (allowedKeys.has(key)) {
+        (filtered as Record<string, unknown>)[key] = record[key];
+      }
+    }
+    for (const key of selectedOptionalFields) {
+      if (filtered[key] !== undefined) continue;
+      (filtered as Record<string, unknown>)[key] =
+        key === "birth_date" || key === "baptism_date"
+          ? { value: "", version: emptyVersion() }
+          : [];
+    }
+    if (Array.isArray(filtered.emergency_contact)) {
+      filtered.emergency_contact = filtered.emergency_contact.map((contact) => ({
+        ...contact,
+        email: contact.email ?? [],
+        phone: contact.phone ?? [],
+        address: contact.address ?? [],
+      }));
+    }
+    return filtered as PublisherLocal;
+  });
+}
+
+/**
  * Build an exporter that only includes the user-selected optional fields.
  * `publisher_id`, `confidential_id` and `version` are always included.
  */
 export function createPublisherLocalExporter(
   selectedOptionalFields: readonly OptionalPublisherExportField[],
 ): () => Promise<Blob> {
-  const allowedKeys = new Set<keyof PublisherLocal>([
-    ...ALWAYS_EXPORTED_PUBLISHER_FIELDS,
-    ...selectedOptionalFields,
-  ]);
-
   return async () => {
-    const docs = await rxdb.publisher.find().exec();
-    const data = docs.map((doc) => {
-      const full = doc.toJSON() as PublisherLocal;
-      const filtered: Partial<PublisherLocal> = {};
-      for (const key of Object.keys(full) as (keyof PublisherLocal)[]) {
-        if (allowedKeys.has(key)) {
-          (filtered as Record<string, unknown>)[key] = full[key];
-        }
-      }
-      return filtered;
-    });
-    const json = JSON.stringify(data, null, 2);
+    const records = await loadPublisherLocalRecordsForExport();
+    const json = JSON.stringify(
+      filterPublisherLocalExportFields(records, selectedOptionalFields),
+      null,
+      2,
+    );
     return new Blob([json], { type: "application/json" });
   };
+}
+
+/**
+ * One-shot read of every on-device record, normalized so exports carry only
+ * schema fields and complete version metadata regardless of how they were
+ * stored (rxdb documents carry internal fields that must not go on the wire).
+ */
+export async function loadPublisherLocalRecordsForExport(): Promise<PublisherLocal[]> {
+  const docs = await rxdb.publisher.find().exec();
+  return docs.map((doc) => normalizePublisherLocal(doc.toJSON() as PublisherLocal));
 }
 
 function emptyVersion(): Version {

@@ -17,7 +17,7 @@ function DataSharingPage() {
           <IonButtons slot="start">
             <IonBackButton defaultHref="/home" />
           </IonButtons>
-          <IonTitle>Data Sharing</IonTitle>
+          <IonTitle>Data Transfer</IonTitle>
         </IonToolbar>
       </IonHeader>
       <IonContent className="ion-padding">

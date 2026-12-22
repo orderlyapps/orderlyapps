@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { createPeerConnection } from "../../../../webrtc/peer-connection.ts";
 import { onDataChannelMessage } from "../../../../webrtc/data-channel.ts";
-import type { SharePayload } from "../../../../webrtc/share-payload.ts";
+import { parseSharePayloadRecords, type SharePayload } from "../../../../webrtc/share-payload.ts";
+import type { PublisherLocal } from "@amodeo/proclaimer/feature/publisher-local";
 
 const CONNECTION_TIMEOUT_MS = 30000;
 
@@ -10,7 +11,7 @@ export type ReceiveSessionStatus = "idle" | "connecting" | "connected" | "discon
 export interface UseReceiveSessionResult {
   status: ReceiveSessionStatus;
   error_message: string | null;
-  received_payload: SharePayload | null;
+  received_records: PublisherLocal[] | null;
   connect: (code: string) => void;
   reset: () => void;
 }
@@ -22,7 +23,7 @@ function generateDeviceId(): string {
 export function useReceiveSession(): UseReceiveSessionResult {
   const [status, setStatus] = useState<ReceiveSessionStatus>("idle");
   const [error_message, setErrorMessage] = useState<string | null>(null);
-  const [received_payload, setReceivedPayload] = useState<SharePayload | null>(null);
+  const [received_records, setReceivedRecords] = useState<PublisherLocal[] | null>(null);
 
   const peer_ref = useRef<ReturnType<typeof createPeerConnection> | null>(null);
   const timeout_ref = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -40,7 +41,7 @@ export function useReceiveSession(): UseReceiveSessionResult {
     peer_ref.current = null;
     setStatus("idle");
     setErrorMessage(null);
-    setReceivedPayload(null);
+    setReceivedRecords(null);
   }
 
   function connect(code: string) {
@@ -62,7 +63,14 @@ export function useReceiveSession(): UseReceiveSessionResult {
         onDataChannelMessage<SharePayload>(
           channel,
           (payload) => {
-            setReceivedPayload(payload);
+            // Heartbeats carry no data — keep waiting for the real payload.
+            if (payload?.type === "heartbeat") return;
+            try {
+              setReceivedRecords(parseSharePayloadRecords(payload));
+            } catch (error) {
+              setStatus("error");
+              setErrorMessage(error instanceof Error ? error.message : "Invalid data received");
+            }
           },
           (error) => {
             setStatus("error");
@@ -102,5 +110,5 @@ export function useReceiveSession(): UseReceiveSessionResult {
     };
   }, []);
 
-  return { status, error_message, received_payload, connect, reset };
+  return { status, error_message, received_records, connect, reset };
 }

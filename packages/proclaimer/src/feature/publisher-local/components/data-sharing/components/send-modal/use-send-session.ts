@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createPeerConnection } from "../../../../webrtc/peer-connection.ts";
-import { sendOverDataChannel, waitForDataChannelOpen } from "../../../../webrtc/data-channel.ts";
-import { rxdb } from "@amodeo/proclaimer/database/rxdb/database";
-import type { PublisherLocal } from "@amodeo/proclaimer/feature/publisher-local";
+import {
+  sendOverDataChannel,
+  waitForDataChannelDrain,
+  waitForDataChannelOpen,
+} from "../../../../webrtc/data-channel.ts";
+import {
+  filterPublisherLocalExportFields,
+  loadPublisherLocalRecordsForExport,
+  OPTIONAL_PUBLISHER_EXPORT_FIELDS,
+  type OptionalPublisherExportField,
+} from "@amodeo/proclaimer/database/rxdb/helper/publisherLocalExportImport";
 import type { SharePayload } from "../../../../webrtc/share-payload.ts";
 
 const SESSION_TIMEOUT_SECONDS = 120;
@@ -30,7 +38,10 @@ export interface UseSendSessionResult {
   sendPublisherData: () => Promise<number>;
 }
 
-export function useSendSession(is_open: boolean): UseSendSessionResult {
+export function useSendSession(
+  is_open: boolean,
+  optional_fields?: readonly OptionalPublisherExportField[],
+): UseSendSessionResult {
   const [code, setCode] = useState(() => generateCode());
   const [seconds_remaining, setSecondsRemaining] = useState(SESSION_TIMEOUT_SECONDS);
   const [status, setStatus] = useState<SendSessionStatus>("waiting");
@@ -102,10 +113,17 @@ export function useSendSession(is_open: boolean): UseSendSessionResult {
     if (!channel) throw new Error("Data channel not available");
     try {
       await waitForDataChannelOpen(channel);
-      const docs = await rxdb.publisher.find().exec();
-      const data = docs.map((doc) => doc.toJSON() as PublisherLocal);
+      const data = filterPublisherLocalExportFields(
+        await loadPublisherLocalRecordsForExport(),
+        // No selection means a full transfer — every optional detail included.
+        optional_fields ?? OPTIONAL_PUBLISHER_EXPORT_FIELDS,
+      );
       const payload: SharePayload = { type: "publisher-local", data };
       sendOverDataChannel(channel, payload);
+      // Don't report success while the payload still sits in the send
+      // buffer — the user may close the modal (and the connection) the
+      // moment the confirmation appears.
+      await waitForDataChannelDrain(channel);
       return data.length;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to send data";

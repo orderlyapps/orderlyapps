@@ -12,16 +12,21 @@ import {
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
+import type { OptionalPublisherExportField } from "@amodeo/proclaimer/database/rxdb/helper/publisherLocalExportImport";
 import { useSendSession } from "./use-send-session.ts";
 
 interface Props {
   is_open: boolean;
   onClose: () => void;
+  /** Optional details to include; defaults to everything. */
+  optional_fields?: readonly OptionalPublisherExportField[];
 }
 
-export function SendModal({ is_open, onClose }: Props) {
-  const { code, seconds_remaining, status, error_message, sendPublisherData } =
-    useSendSession(is_open);
+export function SendModal({ is_open, onClose, optional_fields }: Props) {
+  const { code, seconds_remaining, status, error_message, sendPublisherData } = useSendSession(
+    is_open,
+    optional_fields,
+  );
   const [sending, setSending] = useState(false);
   const [sent_count, setSentCount] = useState<number | null>(null);
 
@@ -48,7 +53,7 @@ export function SendModal({ is_open, onClose }: Props) {
       <IonContent className="ion-padding">
         {status === "waiting" && (
           <>
-            <p>Share this code with the receiver:</p>
+            <p style={{ textAlign: "center" }}>Share this code with the receiving device:</p>
             <div
               style={{
                 fontSize: "2.5rem",
@@ -74,7 +79,7 @@ export function SendModal({ is_open, onClose }: Props) {
                 fontSize: "1.2rem",
               }}
             >
-              Connected successfully!
+              Connected
             </p>
             <Space />
             {sent_count === null && (

@@ -148,3 +148,15 @@ export type Phone = PublisherLocal["phone"];
 export type Email = PublisherLocal["email"];
 export type EmergencyContact = PublisherLocal["emergency_contact"];
 export type Photo = PublisherLocal["photo"];
+
+/**
+ * Minimal wire-format guard: a record without a publisher_id can never be
+ * merged or previewed, so anything else is rejected before import.
+ */
+export function isPublisherLocalRecord(value: unknown): value is PublisherLocal {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const record = value as Partial<PublisherLocal>;
+  return typeof record.publisher_id === "string" && record.publisher_id.length > 0;
+}

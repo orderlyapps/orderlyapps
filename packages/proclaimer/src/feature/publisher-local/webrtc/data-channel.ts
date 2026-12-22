@@ -1,3 +1,6 @@
+// The chunk envelope and chunk size are part of the cross-app sharing
+// protocol — both ends must agree on them exactly, so do not change these
+// without versioning the payload type.
 const CHUNK_SIZE = 64000;
 
 interface ChunkEnvelope {
@@ -8,8 +11,8 @@ interface ChunkEnvelope {
 }
 
 /**
- * Send a JSON-serializable payload over an RTCDataChannel. Large payloads are
- * split into chunks so they fit within the SCTP message buffer.
+ * Sends a JSON-serializable payload over an RTCDataChannel. Large payloads
+ * are split into chunks so they fit within the SCTP message buffer.
  */
 export function sendOverDataChannel(channel: RTCDataChannel, payload: unknown): void {
   const message = JSON.stringify(payload);
@@ -32,9 +35,22 @@ export function sendOverDataChannel(channel: RTCDataChannel, payload: unknown): 
   }
 }
 
+function isChunkEnvelope(parsed: unknown): parsed is ChunkEnvelope {
+  if (typeof parsed !== "object" || parsed === null) return false;
+  const envelope = parsed as Partial<ChunkEnvelope>;
+  return (
+    envelope.type === "chunk" &&
+    typeof envelope.chunk_index === "number" &&
+    typeof envelope.total_chunks === "number" &&
+    typeof envelope.data === "string"
+  );
+}
+
 /**
- * Listen to an RTCDataChannel and invoke `onMessage` once a full JSON payload
- * has been received (handles both single messages and chunked messages).
+ * Listens to an RTCDataChannel and invokes `onMessage` once a full JSON
+ * payload has been received (handles both single messages and chunked
+ * messages). Data channels are ordered and reliable, so chunks of one
+ * message always arrive contiguously and in order.
  */
 export function onDataChannelMessage<T>(
   channel: RTCDataChannel,
@@ -47,12 +63,19 @@ export function onDataChannelMessage<T>(
   channel.onmessage = (event) => {
     try {
       const raw = event.data as string;
-      const parsed = JSON.parse(raw) as Record<string, unknown> | unknown[];
+      const parsed: unknown = JSON.parse(raw);
 
-      if (parsed && typeof parsed === "object" && "type" in parsed && parsed.type === "chunk") {
-        const envelope = parsed as unknown as ChunkEnvelope;
-        expectedChunks = envelope.total_chunks;
-        chunks.set(envelope.chunk_index, envelope.data);
+      if (isChunkEnvelope(parsed)) {
+        // A new message starting before the previous one completed discards
+        // the partial assembly rather than mixing chunks of two payloads.
+        if (parsed.chunk_index === 0 || expectedChunks === 0) {
+          chunks.clear();
+          expectedChunks = parsed.total_chunks;
+        }
+        if (parsed.total_chunks !== expectedChunks) {
+          throw new Error("Inconsistent chunk count in incoming data");
+        }
+        chunks.set(parsed.chunk_index, parsed.data);
 
         if (chunks.size === expectedChunks) {
           let fullMessage = "";
@@ -76,7 +99,7 @@ export function onDataChannelMessage<T>(
 }
 
 /**
- * Wait for a data channel to open before resolving.
+ * Waits for a data channel to open before resolving.
  */
 export function waitForDataChannelOpen(channel: RTCDataChannel, timeoutMs = 30000): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -99,5 +122,34 @@ export function waitForDataChannelOpen(channel: RTCDataChannel, timeoutMs = 3000
       clearTimeout(timer);
       reject(new Error("Data channel failed to open"));
     };
+  });
+}
+
+/**
+ * Resolves once everything passed to `channel.send` has been flushed into
+ * the transport, so the UI can safely report the data as sent (and the user
+ * can close the modal) without dropping a large payload still sitting in
+ * the send buffer. Polls rather than relying on the `bufferedamountlow`
+ * event, whose firing conditions differ across browsers.
+ */
+export function waitForDataChannelDrain(channel: RTCDataChannel, timeoutMs = 30000): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const poll = () => {
+      if (channel.bufferedAmount === 0) {
+        resolve();
+        return;
+      }
+      if (channel.readyState !== "open") {
+        reject(new Error("Connection closed before the data was fully sent"));
+        return;
+      }
+      if (Date.now() - started >= timeoutMs) {
+        reject(new Error("Timed out flushing data to the connected device"));
+        return;
+      }
+      setTimeout(poll, 100);
+    };
+    poll();
   });
 }

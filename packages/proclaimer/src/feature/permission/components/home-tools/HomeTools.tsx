@@ -270,7 +270,7 @@ export function HomeTools() {
                 size="md"
                 lines="none"
                 label_class={CLASSNAME}
-                label="Data Sharing"
+                label="Data Transfer"
                 to="/home/data-sharing"
               />
             )}

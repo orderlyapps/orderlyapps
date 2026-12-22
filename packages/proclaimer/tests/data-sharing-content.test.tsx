@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from "vite-plus/test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { DataSharingContent } from "../src/feature/publisher-local/components/data-sharing/data-sharing-content.tsx";
 
 const state = vi.hoisted(() => ({ session: undefined as any }));
 vi.mock("@amodeo/proclaimer/feature/permission", () => ({ useAuthSession: () => state.session }));
+vi.mock("@amodeo/proclaimer/database/rxdb/database", () => ({ rxdb: {} }));
 vi.mock("@amodeo/proclaimer/ui/components/layout/space/Space", () => ({ Space: () => null }));
 vi.mock("@amodeo/proclaimer/ui/components/inputs/button/text/TextButton", () => ({
   TextButton: ({
@@ -23,23 +24,28 @@ vi.mock(
     SendModal: ({ is_open }: { is_open: boolean }) => (is_open ? <div>Send session</div> : null),
   }),
 );
+const receive_mock = vi.hoisted(() => ({
+  on_records: null as null | ((records: unknown) => void),
+}));
 vi.mock(
   "../src/feature/publisher-local/components/data-sharing/components/receive-modal/receive-modal.tsx",
   () => ({
-    ReceiveModal: ({ is_open }: { is_open: boolean }) =>
-      is_open ? <div>Receive session</div> : null,
+    ReceiveModal: ({
+      is_open,
+      on_records,
+    }: {
+      is_open: boolean;
+      on_records: (r: unknown) => void;
+    }) => {
+      receive_mock.on_records = on_records;
+      return is_open ? <div>Receive session</div> : null;
+    },
   }),
 );
 vi.mock(
-  "../src/feature/publisher-local/components/data-sharing/components/export-modal/export-modal.tsx",
+  "../src/feature/publisher-local/components/import-preview-list/import-preview-list.tsx",
   () => ({
-    ExportModal: ({ is_open }: { is_open: boolean }) => (is_open ? <div>Export file</div> : null),
-  }),
-);
-vi.mock(
-  "../src/feature/publisher-local/components/data-sharing/components/import-modal/import-modal.tsx",
-  () => ({
-    ImportModal: ({ is_open }: { is_open: boolean }) => (is_open ? <div>Import file</div> : null),
+    ImportPreviewList: () => <div>Import preview</div>,
   }),
 );
 
@@ -49,45 +55,66 @@ beforeEach(() => {
 afterEach(cleanup);
 
 test.each([null, { user: { is_anonymous: true } }])(
-  "offers sign-in instead of starting signed-out sharing",
+  "offers sign-in instead of network sharing but keeps file workflows",
   (session) => {
     state.session = session;
     render(<DataSharingContent />);
-    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Receive" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Sign in to share data" }).getAttribute("href")).toBe(
-      "/settings/profile",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Export" }));
-    expect(screen.getByText("Export file")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Import" }));
-    expect(screen.getByText("Import file")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Receive from another device" })).toBeNull();
+    expect(
+      screen.getAllByRole("link", { name: "Sign in to share data" })[0].getAttribute("href"),
+    ).toBe("/settings/profile");
+    // File import stays available without sign-in.
+    expect(screen.getByRole("button", { name: "Select file" })).toBeTruthy();
   },
 );
 
 test("waits for authentication before allowing network sharing", () => {
   state.session = undefined;
   render(<DataSharingContent />);
-  expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Receive from another device" })).toBeNull();
   expect(screen.getByText("Checking sign-in…")).toBeTruthy();
 });
 
-test.each(["Send", "Receive"])("allows signed-in users to start %s", (label) => {
+test("signed-in users can start receiving from the import view", () => {
   state.session = { user: { is_anonymous: false } };
   render(<DataSharingContent />);
-  fireEvent.click(screen.getByRole("button", { name: label }));
-  expect(screen.getByText(`${label} session`)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Receive from another device" }));
+  expect(screen.getByText("Receive session")).toBeTruthy();
+});
+
+test("signed-in users can start sending from the export view", async () => {
+  state.session = { user: { is_anonymous: false } };
+  render(<DataSharingContent />);
+  expect(screen.queryByRole("button", { name: "Send to another device" })).toBeNull();
+  // happy-dom doesn't wire Stencil's segment click behavior — drive the
+  // ionChange event the segment would emit instead.
+  const segment = document.querySelector("ion-segment")!;
+  fireEvent(segment, new CustomEvent("ionChange", { detail: { value: "export" }, bubbles: true }));
+  const sendButton = await screen.findByRole("button", { name: "Send to another device" });
+  fireEvent.click(sendButton);
+  expect(screen.getByText("Send session")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Export to file" })).toBeTruthy();
+});
+
+test("received records feed the import preview in the import view", async () => {
+  state.session = { user: { is_anonymous: false } };
+  render(<DataSharingContent />);
+  fireEvent.click(screen.getByRole("button", { name: "Receive from another device" }));
+  expect(receive_mock.on_records).toBeTruthy();
+  receive_mock.on_records!([{ publisher_id: "pub-1" }]);
+  await waitFor(() => expect(screen.getByText("Import preview")).toBeTruthy());
+  expect(screen.getByText("Data received from connected device")).toBeTruthy();
 });
 
 test("closes sharing sessions on sign-out and does not reopen them after sign-in", () => {
   state.session = { user: { is_anonymous: false } };
   const { rerender } = render(<DataSharingContent />);
-  fireEvent.click(screen.getByRole("button", { name: "Send" }));
+  fireEvent.click(screen.getByRole("button", { name: "Receive from another device" }));
+  expect(screen.getByText("Receive session")).toBeTruthy();
   state.session = null;
   rerender(<DataSharingContent />);
-  expect(screen.queryByText("Send session")).toBeNull();
+  expect(screen.queryByText("Receive session")).toBeNull();
   state.session = { user: { is_anonymous: false } };
   rerender(<DataSharingContent />);
-  expect(screen.queryByText("Send session")).toBeNull();
+  expect(screen.queryByText("Receive session")).toBeNull();
 });
