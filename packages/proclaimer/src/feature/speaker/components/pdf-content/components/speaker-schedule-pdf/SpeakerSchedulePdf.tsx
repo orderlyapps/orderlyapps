@@ -83,6 +83,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     paddingTop: 16,
   },
+  monthDividerLine: {
+    borderTop: "1pt solid #333",
+  },
   monthDividerText: {
     fontSize: 13,
     fontWeight: "bold",
@@ -183,7 +186,13 @@ export function SpeakerSchedulePdf({
             return (
               <View key={week.week_id}>
                 {showDivider && (
-                  <View style={styles.monthDivider}>
+                  <View
+                    style={[
+                      styles.monthDivider,
+                      // The header rule already sits above the first month.
+                      ...(index > 0 ? [styles.monthDividerLine] : []),
+                    ]}
+                  >
                     <Text style={styles.monthDividerText}>{monthLabel.toUpperCase()}</Text>
                   </View>
                 )}
