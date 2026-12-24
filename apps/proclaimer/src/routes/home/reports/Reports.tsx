@@ -23,8 +23,14 @@ function ReportsPage() {
           </IonButtons>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
+      <IonContent fullscreen>
+        <IonHeader collapse="condense">
+          <IonToolbar>
+            <IonTitle size="large">Reports</IonTitle>
+          </IonToolbar>
+        </IonHeader>
         <CurrentReportsList />
+        <div style={{ paddingBottom: 48 }} />
       </IonContent>
     </IonPage>
   );

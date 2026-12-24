@@ -26,3 +26,5 @@ export { buildServiceYearReports, reportsToMap } from "./components/pdf/utils/se
 export { DownloadReportFormButton } from "./components/pdf/download-report-form-button/download-report-form-button.tsx";
 export { CurrentReportsList } from "./components/current-reports-list/current-reports-list.tsx";
 export { getPreviousMonthDate, getPreviousMonthValue } from "./utils/report-date.ts";
+export { creditHourLines } from "./utils/credit-hours.ts";
+export { smsUriWithBody } from "./utils/sms-uri.ts";
