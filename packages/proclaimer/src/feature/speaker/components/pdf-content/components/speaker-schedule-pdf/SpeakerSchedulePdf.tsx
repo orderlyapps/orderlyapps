@@ -93,6 +93,14 @@ const styles = StyleSheet.create({
     marginTop: 50,
     fontSize: 16,
   },
+  eventBanner: {
+    fontSize: 11,
+    fontWeight: "bold",
+    color: "#333",
+    padding: 8,
+    marginVertical: 3,
+    textAlign: "center",
+  },
 });
 
 type SpeakerSchedulePdfProps = {
@@ -165,6 +173,13 @@ export function SpeakerSchedulePdf({
             const prevMonth = prevWeek ? format(parseISO(prevWeek.week_id), "MMMM") : null;
             const showDivider = index === 0 || monthLabel !== prevMonth;
 
+            // There is no weekend meeting during circuit assembly or convention
+            // weeks, so the assignment details are replaced with a notice.
+            const eventLabels = week.events
+              .filter((e) => e.type === "circuit_assembly" || e.type === "convention")
+              .map((e) => (e.type === "circuit_assembly" ? "Circuit Assembly" : "Convention"));
+            const meetingReplaced = eventLabels.length > 0;
+
             return (
               <View key={week.week_id}>
                 {showDivider && (
@@ -178,27 +193,36 @@ export function SpeakerSchedulePdf({
                     <Text style={styles.outlineCell}>{week.outline_theme}</Text>
                   )}
                 </View>
-                <View style={styles.columnsRow}>
-                  <View style={styles.leftColumn}>
-                    <Text style={styles.detailRow}>
-                      Speaker: {week.speaker_name ?? "—"}
-                      {week.speaker_congregation_name ? ` (${week.speaker_congregation_name})` : ""}
-                    </Text>
-                    <Text style={styles.detailRow}>Chairman: {week.chairman_name ?? "—"}</Text>
-                    <Text style={styles.detailRow}>Reader: {week.reader_name ?? "—"}</Text>
-                  </View>
-                  <Text style={styles.outgoingCell}>
-                    {week.outgoing_speakers.length === 0
-                      ? ""
-                      : week.outgoing_speakers.map((os, i) => (
-                          <Text key={i} style={styles.outgoingEntry}>
-                            {os.speaker_name} - {os.target_congregation}
-                            {os.outline_id ? ` (${os.outline_id})` : ""}
-                            {i < week.outgoing_speakers.length - 1 ? "\n" : ""}
-                          </Text>
-                        ))}
+                {meetingReplaced ? (
+                  <Text style={styles.eventBanner}>
+                    {eventLabels.join(" & ")}
+                    {"\n"}No weekend meeting this week
                   </Text>
-                </View>
+                ) : (
+                  <View style={styles.columnsRow}>
+                    <View style={styles.leftColumn}>
+                      <Text style={styles.detailRow}>
+                        Speaker: {week.speaker_name ?? "—"}
+                        {week.speaker_congregation_name
+                          ? ` (${week.speaker_congregation_name})`
+                          : ""}
+                      </Text>
+                      <Text style={styles.detailRow}>Chairman: {week.chairman_name ?? "—"}</Text>
+                      <Text style={styles.detailRow}>Reader: {week.reader_name ?? "—"}</Text>
+                    </View>
+                    <Text style={styles.outgoingCell}>
+                      {week.outgoing_speakers.length === 0
+                        ? ""
+                        : week.outgoing_speakers.map((os, i) => (
+                            <Text key={i} style={styles.outgoingEntry}>
+                              {os.speaker_name} - {os.target_congregation}
+                              {os.outline_id ? ` (${os.outline_id})` : ""}
+                              {i < week.outgoing_speakers.length - 1 ? "\n" : ""}
+                            </Text>
+                          ))}
+                    </Text>
+                  </View>
+                )}
               </View>
             );
           })}

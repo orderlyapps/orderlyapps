@@ -8,6 +8,7 @@ import {
   useStoredCongregation,
 } from "@amodeo/proclaimer/feature/congregation";
 import { outlineCollection } from "../collections/outline.ts";
+import { eventCollection, type EventRow } from "@amodeo/proclaimer/feature/event";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import type { SpeakerAssignment } from "../schemas/speaker-assignment.ts";
@@ -30,6 +31,7 @@ export type SpeakerWeekData = {
   readonly chairman_name: string | null;
   readonly reader_name: string | null;
   readonly outgoing_speakers: OutgoingSpeaker[];
+  readonly events: { type: string }[];
 };
 
 export function useSpeakerScheduleData(
@@ -72,12 +74,15 @@ export function useSpeakerScheduleData(
 
   const { data: outlines } = useLiveQuery((q) => q.from({ o: outlineCollection }), []);
 
+  const { data: events } = useLiveQuery((q) => q.from({ e: eventCollection }), []);
+
   const isLoading =
     speaker_assignments === undefined ||
     weekend_assignments === undefined ||
     publishers === undefined ||
     congregations === undefined ||
-    outlines === undefined;
+    outlines === undefined ||
+    events === undefined;
 
   if (!dateRange || isLoading) {
     return { weeks: [], isLoading };
@@ -156,6 +161,10 @@ export function useSpeakerScheduleData(
       };
     });
 
+    const weekEvents = ((events as EventRow[] | undefined) ?? [])
+      .filter((e) => isEventInWeek(e, week_id))
+      .map((e) => ({ type: e.type }));
+
     weeks.push({
       week_id,
       week_label: getTheocraticWeekLabel(week_id, { format: "week-range-capital-case" }),
@@ -165,10 +174,24 @@ export function useSpeakerScheduleData(
       chairman_name,
       reader_name,
       outgoing_speakers,
+      events: weekEvents,
     });
 
     current = addWeeks(current, 1);
   }
 
   return { weeks, isLoading };
+}
+
+function getWeekEnd(weekId: string): string {
+  const [year, month, day] = weekId.split("-").map(Number);
+  return format(new Date(year, month - 1, day + 6), "yyyy-MM-dd");
+}
+
+// Compare ISO date strings directly to avoid timezone issues from Date parsing,
+// and treat multi-day events as spanning start_date..end_date.
+function isEventInWeek(event: EventRow, weekId: string): boolean {
+  const eventStart = event.start_date.slice(0, 10);
+  const eventEnd = (event.end_date ?? event.start_date).slice(0, 10);
+  return eventStart <= getWeekEnd(weekId) && eventEnd >= weekId;
 }
