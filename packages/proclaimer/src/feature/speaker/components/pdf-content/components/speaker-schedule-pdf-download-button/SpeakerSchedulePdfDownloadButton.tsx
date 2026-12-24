@@ -32,7 +32,7 @@ type SpeakerSchedulePdfDownloadButtonProps = {
 
 export function SpeakerSchedulePdfDownloadButton({
   icon_only = false,
-  label = "Speaker Schedule",
+  label = "Weekend Meeting",
 }: SpeakerSchedulePdfDownloadButtonProps) {
   const [is_modal_open, set_is_modal_open] = useState(false);
   const [selected_range, set_selected_range] = useState<BimonthlyRange | null>(null);
@@ -43,10 +43,10 @@ export function SpeakerSchedulePdfDownloadButton({
   const { weeks, isLoading } = useSpeakerScheduleData(selected_range);
 
   const get_filename = () => {
-    if (!selected_range) return "Speaker-Schedule";
+    if (!selected_range) return "Weekend-Meeting";
     const first = format(new Date(selected_range.firstMonday), "MMM-d");
     const last = format(new Date(selected_range.lastMonday), "MMM-d-yyyy");
-    return `Speaker-Schedule_${first}_${last}`;
+    return `Weekend-Meeting_${first}_${last}`;
   };
 
   const handle_download = async () => {
@@ -55,12 +55,7 @@ export function SpeakerSchedulePdfDownloadButton({
     set_error_message(null);
     try {
       const blob = await pdf(
-        <SpeakerSchedulePdf
-          weeks={weeks}
-          isLoading={isLoading}
-          dateRange={selected_range}
-          congregation_name={congregation?.name}
-        />,
+        <SpeakerSchedulePdf weeks={weeks} isLoading={isLoading} dateRange={selected_range} />,
       ).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -109,7 +104,7 @@ export function SpeakerSchedulePdfDownloadButton({
             <IonButtons slot="start">
               <CloseIconButton on_click={() => set_is_modal_open(false)} skip_confirmation />
             </IonButtons>
-            <IonTitle>Speaker Schedule</IonTitle>
+            <IonTitle>Weekend Meeting</IonTitle>
           </IonToolbar>
         </IonHeader>
         <IonContent className="ion-padding">

@@ -113,17 +113,11 @@ type SpeakerSchedulePdfProps = {
     readonly firstMonday: string;
     readonly lastMonday: string;
   };
-  readonly congregation_name?: string;
 };
 
-export function SpeakerSchedulePdf({
-  weeks,
-  isLoading,
-  dateRange,
-  congregation_name,
-}: SpeakerSchedulePdfProps) {
+export function SpeakerSchedulePdf({ weeks, isLoading, dateRange }: SpeakerSchedulePdfProps) {
   const firstMonth = format(new Date(dateRange.firstMonday), "MMMM");
-  const lastMonth = format(new Date(dateRange.lastMonday), "MMMM yyyy");
+  const lastMonth = format(new Date(dateRange.lastMonday), "MMMM");
   const rangeLabel = firstMonth === lastMonth ? firstMonth : `${firstMonth} – ${lastMonth}`;
 
   if (isLoading) {
@@ -131,9 +125,7 @@ export function SpeakerSchedulePdf({
       <Document>
         <Page size="A4" style={styles.page}>
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {congregation_name ? `${congregation_name} - ` : ""}Speaker Schedule for {rangeLabel}
-            </Text>
+            <Text style={styles.title}>Weekend Meeting Schedule for {rangeLabel}</Text>
           </View>
           <Text style={styles.noData}>Loading schedule data...</Text>
         </Page>
@@ -146,9 +138,7 @@ export function SpeakerSchedulePdf({
       <Document>
         <Page size="A4" style={styles.page}>
           <View style={styles.header}>
-            <Text style={styles.title}>
-              {congregation_name ? `${congregation_name} - ` : ""}Speaker Schedule for {rangeLabel}
-            </Text>
+            <Text style={styles.title}>Weekend Meeting Schedule for {rangeLabel}</Text>
           </View>
           <Text style={styles.noData}>No schedule data found for the selected period.</Text>
         </Page>
@@ -160,9 +150,7 @@ export function SpeakerSchedulePdf({
     <Document>
       <Page size="A4" style={styles.page}>
         <View style={styles.header}>
-          <Text style={styles.title}>
-            {congregation_name ? `${congregation_name} - ` : ""}Speaker Schedule for {rangeLabel}
-          </Text>
+          <Text style={styles.title}>Weekend Meeting Schedule for {rangeLabel}</Text>
         </View>
         <View style={styles.table}>
           <View style={styles.headerRow}>
