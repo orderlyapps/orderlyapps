@@ -1,10 +1,11 @@
 import { eq, useLiveQuery } from "@tanstack/react-db";
-import { addWeeks, endOfYear, format, parseISO, startOfWeek } from "date-fns";
+import { addWeeks, format, parseISO, startOfWeek } from "date-fns";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import { groupCollection } from "@amodeo/proclaimer/feature/group";
 import { makeCompositeKey } from "@amodeo/proclaimer/database/util/composite-key";
+import { getCleaningScheduleEnd } from "../utils/getCleaningScheduleEnd.ts";
 import type { Group } from "@amodeo/proclaimer/feature/group";
 import { cleanMajorCollection } from "../collections/clean-major.ts";
 import { cleanMinorCollection } from "../collections/clean-minor.ts";
@@ -90,8 +91,7 @@ export function useCleaningSchedules() {
   const current_year = today.getFullYear();
   const start = startOfWeek(today, { weekStartsOn: 1 });
   const latest_week = [...major_map.keys(), ...minor_map.keys()].sort().pop();
-  const latest_year = latest_week ? parseISO(latest_week).getFullYear() : current_year;
-  const end = endOfYear(new Date(Math.max(current_year, latest_year), 11, 31));
+  const end = getCleaningScheduleEnd(today, latest_week);
   const weeks: CleaningWeek[] = [];
 
   for (let d = start; d <= end; d = addWeeks(d, 1)) {
