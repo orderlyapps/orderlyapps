@@ -19,6 +19,7 @@ export { SpeakerScheduleContent } from "./components/speaker-schedule-content/Sp
 export { PdfHeader } from "./components/pdf-header/PdfHeader.tsx";
 export { PdfContent } from "./components/pdf-content/PdfContent.tsx";
 export { SpeakerSchedulePdf } from "./components/pdf-content/components/speaker-schedule-pdf/SpeakerSchedulePdf.tsx";
+export { SpeakerSchedulePdfDownloadButton } from "./components/pdf-content/components/speaker-schedule-pdf-download-button/SpeakerSchedulePdfDownloadButton.tsx";
 export { useSpeakerScheduleData } from "./hooks/use-speaker-schedule-data.ts";
 export type { SpeakerWeekData, OutgoingSpeaker } from "./hooks/use-speaker-schedule-data.ts";
 

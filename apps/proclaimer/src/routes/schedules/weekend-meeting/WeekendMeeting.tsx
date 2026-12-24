@@ -10,11 +10,21 @@ import {
 import { useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
 import { WeekendMeetingContent } from "@amodeo/proclaimer/feature/weekend";
+import { SpeakerSchedulePdfDownloadButton } from "@amodeo/proclaimer/feature/speaker";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 
 function WeekendMeetingPage() {
   const match = useRouteMatch<{ week_id?: string }>();
   const week_id =
     match?.params.week_id ?? format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd");
+
+  const permissions = usePermissions();
+  const can_download_schedule =
+    permissions.has_elder ||
+    permissions.has_weekend ||
+    permissions.has_speaker ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
 
   return (
     <IonPage>
@@ -24,6 +34,9 @@ function WeekendMeetingPage() {
             <IonBackButton />
           </IonButtons>
           <IonTitle>Weekend Meeting</IonTitle>
+          <IonButtons slot="end">
+            {can_download_schedule && <SpeakerSchedulePdfDownloadButton icon_only />}
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent className="content-wide remove-top-padding">
