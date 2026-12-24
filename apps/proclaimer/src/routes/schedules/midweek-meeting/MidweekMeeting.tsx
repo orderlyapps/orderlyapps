@@ -33,7 +33,10 @@ function MidweekMeetingPage() {
     permissions.has_congregation_admin ||
     permissions.is_super_admin;
   const can_download_schedule =
-    permissions.has_elder || permissions.has_congregation_admin || permissions.is_super_admin;
+    permissions.has_elder ||
+    permissions.has_midweek_meeting_overseer ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
 
   const { event: circuit_visit_event } = useCircuitVisitEvent(week_id);
   const { event: circuit_assembly_event } = useCircuitAssemblyEvent(week_id);
