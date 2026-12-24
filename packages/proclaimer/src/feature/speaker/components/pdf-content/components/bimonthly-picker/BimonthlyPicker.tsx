@@ -46,8 +46,11 @@ function getBimonthlyOptions(): BimonthlyOption[] {
 
   const options: BimonthlyOption[] = [];
 
-  for (let i = 0; i < 4; i++) {
-    const startMonth = currentMonth + i * 2;
+  // One option per starting month so overlapping two-month ranges are
+  // available (e.g. Dec–Jan, Jan–Feb, Feb–Mar), covering the same ~8 month
+  // horizon the fixed bimonthly periods used to span.
+  for (let i = 0; i < 7; i++) {
+    const startMonth = currentMonth + i;
     const year = currentYear + Math.floor(startMonth / 12);
     const monthIndex = startMonth % 12;
     const endMonthIndex = (monthIndex + 1) % 12;
