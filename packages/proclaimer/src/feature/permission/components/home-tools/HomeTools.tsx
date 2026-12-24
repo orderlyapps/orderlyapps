@@ -3,7 +3,6 @@ import { Heading } from "@amodeo/proclaimer/ui/components/display/text/heading/H
 import { NavItem } from "@amodeo/proclaimer/ui/components/navigation/nav-item/NavItem";
 import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
 import { useMidweekMeetingChairmanWeeks } from "@amodeo/proclaimer/feature/midweek-meeting";
-import { useIsCbsConductor } from "@amodeo/proclaimer/feature/timers";
 import { localStorageKeys } from "@amodeo/proclaimer/util/localStorageKeys";
 import { useAccordionState } from "@amodeo/proclaimer/util/hooks/use-accordion-state";
 import type { IonicColor } from "../../../../ui/types/ionic-color.ts";
@@ -22,7 +21,6 @@ export function HomeTools() {
     publisher?.type === "continuous_auxiliary";
 
   const { is_chairman } = useMidweekMeetingChairmanWeeks();
-  const { is_cbs_conductor } = useIsCbsConductor();
   const { value, onIonChange } = useAccordionState(localStorageKeys.homeToolsAccordion, "tools");
 
   const hasAnyTool =
@@ -46,7 +44,6 @@ export function HomeTools() {
     permissions.has_meeting_attendance ||
     permissions.can_read_meeting_attendance ||
     is_chairman ||
-    is_cbs_conductor ||
     isPioneer;
 
   if (!permissions.is_loaded || !hasAnyTool) {
@@ -247,17 +244,6 @@ export function HomeTools() {
                 label_class={CLASSNAME}
                 label="WT Timer"
                 to="/home/watchtower"
-              />
-            )}
-
-            {is_cbs_conductor && (
-              <NavItem
-                color={COLOR}
-                size="md"
-                lines="none"
-                label_class={CLASSNAME}
-                label="CBS Timer"
-                to="/home/congregation-bible-study"
               />
             )}
 

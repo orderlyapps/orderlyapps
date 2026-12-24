@@ -16,10 +16,6 @@ import { ministryTimeSchemaLiteral, type MinistryTimeLocal } from "./collections
 import { settingsSchemaLiteral, type SettingsLocal } from "./collections/settings.js";
 import { returnVisitSchemaLiteral, type ReturnVisitLocal } from "./collections/return-visit.js";
 import { watchtowerSchemaLiteral, type WatchtowerLocal } from "./collections/watchtower.js";
-import {
-  congregationBibleStudySchemaLiteral,
-  type CongregationBibleStudyLocal,
-} from "./collections/congregation-bible-study.js";
 
 export interface ProclaimerRxCollections {
   publisher: RxCollection<PublisherLocal>;
@@ -27,7 +23,6 @@ export interface ProclaimerRxCollections {
   settings: RxCollection<SettingsLocal>;
   return_visit: RxCollection<ReturnVisitLocal>;
   watchtower: RxCollection<WatchtowerLocal>;
-  congregation_bible_study: RxCollection<CongregationBibleStudyLocal>;
 }
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
@@ -85,9 +80,6 @@ await rxdb.addCollections({
   },
   watchtower: {
     schema: watchtowerSchemaLiteral as RxJsonSchema<WatchtowerLocal>,
-  },
-  congregation_bible_study: {
-    schema: congregationBibleStudySchemaLiteral as RxJsonSchema<CongregationBibleStudyLocal>,
   },
 });
 

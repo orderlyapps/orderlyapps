@@ -145,7 +145,6 @@ import HomeMidweekMeetingPage from "@proclaimer-routes/home/reminders/midweek-me
 import DataSharingPage from "@proclaimer-routes/home/data-sharing/DataSharing";
 import MinistryTimePage from "@proclaimer-routes/home/ministry-time/MinistryTime";
 import WatchtowerToolPage from "@proclaimer-routes/home/watchtower/Watchtower";
-import CongregationBibleStudyPage from "@proclaimer-routes/home/congregation-bible-study/CongregationBibleStudy";
 import MeetingAttendancePage from "@proclaimer-routes/home/meeting-attendance/MeetingAttendance";
 import { Icon } from "@amodeo/proclaimer/ui/components/icons/Icon";
 import { useOrientation } from "@amodeo/proclaimer/util/hooks/use-orientation";
@@ -513,7 +512,6 @@ function App() {
         <Route path="/home/ministry-time" component={MinistryTimePage} exact />
         <Route path="/home/meeting-attendance/:week_id?" component={MeetingAttendancePage} exact />
         <Route path="/home/watchtower" component={WatchtowerToolPage} exact />
-        <Route path="/home/congregation-bible-study" component={CongregationBibleStudyPage} exact />
         {/* MINISTRY */}
         <Route path="/ministry" component={MinistryPage} exact />
         <Route path="/ministry/door-to-door" component={DoorToDoorPage} exact />
