@@ -2,6 +2,7 @@ import { useState } from "react";
 import { IonButton, IonItem, IonList, IonNote, useIonAlert } from "@ionic/react";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { MeetingProgramLoading } from "@amodeo/proclaimer/feature/midweek-meeting";
+import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { useEditTalk } from "../../../../hooks/use-edit-talk.ts";
 import { CongregationSelect } from "../../shared/congregation-select/CongregationSelect.tsx";
 import { PublisherSelectModal } from "../../shared/publisher-select-modal/PublisherSelectModal.tsx";
@@ -24,6 +25,8 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
     outline_options,
     all_outlines,
     is_loading,
+    load_error,
+    retry,
     is_saving,
     is_removing,
     error,
@@ -60,6 +63,19 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
 
   if (!can_edit) {
     return <IonNote>You don&apos;t have permission to edit this assignment.</IonNote>;
+  }
+
+  if (load_error) {
+    return (
+      <div style={{ padding: "40px 24px", textAlign: "center" }}>
+        <IonNote color="danger">Failed to load assignment data.</IonNote>
+        <div>
+          <IonButton fill="clear" size="small" onClick={retry}>
+            Try Again
+          </IonButton>
+        </div>
+      </div>
+    );
   }
 
   if (is_loading) {
@@ -105,7 +121,7 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
         />
       </IonList>
 
-      <div className="ion-padding" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div className="ion-padding">
         <IonButton
           expand="block"
           disabled={controls_disabled || !can_save || !speaker_ready}
@@ -114,15 +130,18 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
           {is_saving ? "Saving…" : assignment ? "Update" : "Save"}
         </IonButton>
         {assignment ? (
-          <IonButton
-            expand="block"
-            fill="outline"
-            color="danger"
-            disabled={controls_disabled}
-            onClick={handle_remove}
-          >
-            {is_removing ? "Removing…" : "Remove"}
-          </IonButton>
+          <>
+            <Space />
+            <IonButton
+              expand="block"
+              fill="outline"
+              color="danger"
+              disabled={controls_disabled}
+              onClick={handle_remove}
+            >
+              {is_removing ? "Removing…" : "Remove"}
+            </IonButton>
+          </>
         ) : null}
       </div>
       {error ? (

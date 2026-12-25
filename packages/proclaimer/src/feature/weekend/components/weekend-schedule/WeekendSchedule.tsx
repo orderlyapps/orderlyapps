@@ -60,10 +60,12 @@ function weekendAssignmentHref(
     return undefined;
   }
   if (item.id === publicTalkAssignmentId) {
-    return can_edit_public_talk ? `/home/speaker/schedule/${week_id}/edit` : undefined;
+    return can_edit_public_talk ? `/schedules/weekend-meeting/${week_id}/public-talk` : undefined;
   }
   if (WEEKEND_ASSIGNMENT_IDS.has(item.id)) {
-    return can_edit_weekend ? `/home/weekend/schedule/${week_id}/assignment/${item.id}` : undefined;
+    return can_edit_weekend
+      ? `/schedules/weekend-meeting/${week_id}/assignment/${item.id}`
+      : undefined;
   }
   return undefined;
 }
@@ -230,7 +232,7 @@ export function WeekendSchedule({ week_id }: { week_id: string }) {
                   button
                   detail={false}
                   lines="none"
-                  routerLink={`/home/speaker/schedule/${week_id}/add-outgoing-speaker`}
+                  routerLink={`/schedules/weekend-meeting/${week_id}/add-outgoing-speaker`}
                 >
                   <IonIcon icon={addOutline} slot="start" color="primary" />
                   <IonLabel color="primary">Add Outgoing Speaker Assignment</IonLabel>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery, and, eq } from "@tanstack/react-db";
-import { useIonRouter, useIonToast } from "@ionic/react";
+import { useIonToast } from "@ionic/react";
 import { speakerAssignmentCollection } from "../collections/speaker-assignment.ts";
 import { publisherCollection, type Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { outlineCollection } from "../collections/outline.ts";
@@ -41,12 +41,15 @@ function isUniqueViolation(error: unknown): boolean {
 }
 
 export function useEditTalk({ week_id }: UseEditTalkProps) {
-  const router = useIonRouter();
   const [presentToast] = useIonToast();
   const congregation = useStoredCongregation();
   const own_congregation_id = congregation?.id ?? "";
 
-  const { data: assignment_rows, isLoading: is_assignment_loading } = useLiveQuery(
+  const {
+    data: assignment_rows,
+    isLoading: is_assignment_loading,
+    isError: is_assignment_error,
+  } = useLiveQuery(
     (q) =>
       q
         .from({ sa: speakerAssignmentCollection })
@@ -56,21 +59,29 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
     [week_id, own_congregation_id],
   );
 
-  const { data: all_publishers, isLoading: is_publishers_loading } = useLiveQuery((q) =>
-    q.from({ p: publisherCollection }).orderBy(({ p }) => p.last_name),
-  );
+  const {
+    data: all_publishers,
+    isLoading: is_publishers_loading,
+    isError: is_publishers_error,
+  } = useLiveQuery((q) => q.from({ p: publisherCollection }).orderBy(({ p }) => p.last_name));
 
-  const { data: all_congregations, isLoading: is_congregations_loading } = useLiveQuery((q) =>
-    q.from({ c: congregationCollection }).orderBy(({ c }) => c.name),
-  );
+  const {
+    data: all_congregations,
+    isLoading: is_congregations_loading,
+    isError: is_congregations_error,
+  } = useLiveQuery((q) => q.from({ c: congregationCollection }).orderBy(({ c }) => c.name));
 
-  const { data: all_outlines, isLoading: is_outlines_loading } = useLiveQuery((q) =>
-    q.from({ o: outlineCollection }).orderBy(({ o }) => o.id),
-  );
+  const {
+    data: all_outlines,
+    isLoading: is_outlines_loading,
+    isError: is_outlines_error,
+  } = useLiveQuery((q) => q.from({ o: outlineCollection }).orderBy(({ o }) => o.id));
 
-  const { data: all_speaker_outlines, isLoading: is_speaker_outlines_loading } = useLiveQuery((q) =>
-    q.from({ so: speakerOutlineCollection }),
-  );
+  const {
+    data: all_speaker_outlines,
+    isLoading: is_speaker_outlines_loading,
+    isError: is_speaker_outlines_error,
+  } = useLiveQuery((q) => q.from({ so: speakerOutlineCollection }));
 
   const assignment = (assignment_rows as SpeakerAssignment[] | undefined)?.[0];
   const publishers = (all_publishers as Publisher[] | undefined) ?? [];
@@ -95,6 +106,21 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
     is_congregations_loading ||
     is_outlines_loading ||
     is_speaker_outlines_loading;
+
+  const load_error =
+    is_assignment_error ||
+    is_publishers_error ||
+    is_congregations_error ||
+    is_outlines_error ||
+    is_speaker_outlines_error;
+
+  function retry() {
+    void speakerAssignmentCollection.utils.refetch();
+    void publisherCollection.utils.refetch();
+    void congregationCollection.utils.refetch();
+    void outlineCollection.utils.refetch();
+    void speakerOutlineCollection.utils.refetch();
+  }
 
   const init_key = `${week_id}:${own_congregation_id}:${assignment?.speaker_id ?? ""}:${
     assignment?.outline_id ?? ""
@@ -214,7 +240,6 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
           });
       await tx.isPersisted.promise;
       void presentToast({ message: "Public talk assignment saved.", duration: 1500 });
-      router.push(`/home/speaker/schedule/${week_id}`);
     } catch (save_error) {
       set_error(
         isUniqueViolation(save_error)
@@ -234,7 +259,6 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
       const tx = speakerAssignmentCollection.delete(makeCompositeKey(week_id, own_congregation_id));
       await tx.isPersisted.promise;
       void presentToast({ message: "Assignment removed.", duration: 1500 });
-      router.push(`/home/speaker/schedule/${week_id}`);
     } catch {
       set_error("Failed to remove the assignment");
     } finally {
@@ -251,6 +275,8 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
     outline_options,
     all_outlines: outlines,
     is_loading,
+    load_error,
+    retry,
     is_saving,
     is_removing,
     error,

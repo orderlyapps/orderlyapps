@@ -528,6 +528,21 @@ function App() {
           exact
         />
         <Route path="/schedules/weekend-meeting/:week_id?" component={WeekendMeetingPage} exact />
+        <Route
+          path="/schedules/weekend-meeting/:week_id/assignment/:assignment_id"
+          component={WeekendAssignmentDetailPage}
+          exact
+        />
+        <Route
+          path="/schedules/weekend-meeting/:week_id/public-talk"
+          component={SpeakerEditTalkPage}
+          exact
+        />
+        <Route
+          path="/schedules/weekend-meeting/:week_id/add-outgoing-speaker"
+          component={AddOutgoingSpeakerPage}
+          exact
+        />
         <Route path="/schedules/events" component={EventsPage} exact />
         <Route path="/schedules/cleaning" component={CleaningPage} exact />
         {/* PUBLISHERS */}
