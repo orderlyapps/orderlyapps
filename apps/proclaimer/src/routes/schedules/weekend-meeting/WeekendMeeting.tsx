@@ -9,7 +9,8 @@ import {
 } from "@ionic/react";
 import { useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
-import { WeekendMeetingContent } from "@amodeo/proclaimer/feature/weekend";
+import { WeekendSchedule } from "@amodeo/proclaimer/feature/weekend";
+import { WeekendAssignmentsDisplay, WeekendAttendantsDisplay } from "@amodeo/proclaimer/feature/av";
 import { SpeakerSchedulePdfDownloadButton } from "@amodeo/proclaimer/feature/speaker";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 
@@ -39,8 +40,10 @@ function WeekendMeetingPage() {
           </IonButtons>
         </IonToolbar>
       </IonHeader>
-      <IonContent className="content-wide remove-top-padding">
-        <WeekendMeetingContent week_id={week_id} />
+      <IonContent className="remove-top-padding no-gutter">
+        <WeekendSchedule week_id={week_id} />
+        <WeekendAssignmentsDisplay week_id={week_id} />
+        <WeekendAttendantsDisplay week_id={week_id} />
       </IonContent>
     </IonPage>
   );
