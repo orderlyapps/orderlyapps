@@ -34,10 +34,7 @@ export { SpeakerWeekInfo } from "./components/schedule/schedule-content/componen
 export { OutgoingSpeakersList } from "./components/schedule/schedule-content/components/outgoing-speakers-list/OutgoingSpeakersList.tsx";
 export { EditTalkHeader } from "./components/schedule/edit-talk/edit-talk-header/EditTalkHeader.tsx";
 export { EditTalkContent } from "./components/schedule/edit-talk/edit-talk-content/EditTalkContent.tsx";
-export { SpeakerSelect } from "./components/schedule/edit-talk/edit-talk-content/components/speaker-select/SpeakerSelect.tsx";
-export { OutlineSelect } from "./components/schedule/edit-talk/edit-talk-content/components/outline-select/OutlineSelect.tsx";
-export { EditSpeakerOutlinesModal } from "./components/schedule/edit-talk/edit-talk-content/components/edit-speaker-outlines-modal/EditSpeakerOutlinesModal.tsx";
-export { AddVisitingSpeakerModal } from "./components/schedule/edit-talk/edit-talk-content/components/add-visiting-speaker-modal/AddVisitingSpeakerModal.tsx";
+export { OutlineSelect } from "./components/schedule/shared/outline-select/OutlineSelect.tsx";
 export { AddOutgoingSpeakerHeader } from "./components/schedule/add-outgoing-speaker/add-outgoing-speaker-header/AddOutgoingSpeakerHeader.tsx";
 export { AddOutgoingSpeakerContent } from "./components/schedule/add-outgoing-speaker/add-outgoing-speaker-content/AddOutgoingSpeakerContent.tsx";
 
@@ -60,5 +57,3 @@ export { useVisitingSpeakers } from "./hooks/use-visiting-speakers.ts";
 export type { VisitingSpeaker } from "./hooks/use-visiting-speakers.ts";
 export { useEditTalk } from "./hooks/use-edit-talk.ts";
 export { useAddOutgoingSpeaker } from "./hooks/use-add-outgoing-speaker.ts";
-export { ADD_NEW_CONGREGATION_VALUE } from "./hooks/use-add-outgoing-speaker.ts";
-export { useAddOutgoingSpeakerForm } from "./hooks/use-add-outgoing-speaker-form.ts";

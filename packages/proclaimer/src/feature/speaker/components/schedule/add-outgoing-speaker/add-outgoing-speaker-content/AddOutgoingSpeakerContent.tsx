@@ -1,71 +1,129 @@
-import { Select } from "@amodeo/proclaimer/ui/components/inputs/select/Select";
-import { TextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/TextButton";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
-import { OutlineSelect } from "../../edit-talk/edit-talk-content/components/outline-select/OutlineSelect.tsx";
-import { EditSpeakerOutlinesModal } from "../../edit-talk/edit-talk-content/components/edit-speaker-outlines-modal/EditSpeakerOutlinesModal.tsx";
-import { AddCongregationAlert } from "@amodeo/proclaimer/feature/congregation";
-import { useAddOutgoingSpeakerForm } from "../../../../hooks/use-add-outgoing-speaker-form.ts";
+import { useState } from "react";
+import { IonButton, IonItem, IonList, IonNote, useIonAlert } from "@ionic/react";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
+import { MeetingProgramLoading } from "@amodeo/proclaimer/feature/midweek-meeting";
+import { useAddOutgoingSpeaker } from "../../../../hooks/use-add-outgoing-speaker.ts";
+import { CongregationSelect } from "../../shared/congregation-select/CongregationSelect.tsx";
+import { PublisherSelectModal } from "../../shared/publisher-select-modal/PublisherSelectModal.tsx";
+import { OutlineSelect } from "../../shared/outline-select/OutlineSelect.tsx";
 
 export function AddOutgoingSpeakerContent({ week_id }: { week_id: string }) {
+  const permissions = usePermissions();
+  const [speaker_modal_open, set_speaker_modal_open] = useState(false);
+  const [presentAlert] = useIonAlert();
   const {
-    selected_congregation_id,
+    selected_host_congregation_id,
     selected_speaker_id,
     selected_outline_id,
-    congregation_options,
-    speaker_options,
-    outlines,
-    is_speakers_loading,
-    is_add_congregation_alert_open,
-    set_is_add_congregation_alert_open,
-    is_edit_outlines_open,
-    set_is_edit_outlines_open,
+    own_congregation_id,
+    host_congregation_options,
+    speakers,
+    outline_options,
+    all_outlines,
+    existing_assignment,
+    is_loading,
     is_saving,
+    is_removing,
+    error,
     can_save,
-    handleSelectCongregation,
+    handleSelectHost,
     handleSelectSpeaker,
     handleSelectOutline,
-    handleAddCongregation,
-    handleSave,
-  } = useAddOutgoingSpeakerForm(week_id);
+    rename_speaker,
+    save,
+    remove,
+  } = useAddOutgoingSpeaker({ week_id });
+
+  const can_edit =
+    permissions.has_speaker || permissions.has_congregation_admin || permissions.is_super_admin;
+
+  const controls_disabled = is_loading || is_saving || is_removing || !can_edit;
+  // Keep Save disabled while the selection isn't in the eligible options
+  // (e.g. a speaker booked elsewhere this week).
+  const speaker_ready =
+    !selected_speaker_id || speakers.some((publisher) => publisher.id === selected_speaker_id);
+
+  function handle_remove() {
+    if (!existing_assignment || is_removing) return;
+    void presentAlert({
+      header: "Remove Assignment",
+      message: "Remove this outgoing speaker assignment for the week?",
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        { text: "Remove", role: "destructive", handler: () => void remove() },
+      ],
+    });
+  }
+
+  if (!can_edit) {
+    return <IonNote>You don&apos;t have permission to edit this assignment.</IonNote>;
+  }
+
+  if (is_loading) {
+    return <MeetingProgramLoading />;
+  }
 
   return (
     <>
-      <Select
-        label="Congregation"
-        value={selected_congregation_id}
-        placeholder="Select Congregation"
-        options={congregation_options}
-        on_change={handleSelectCongregation}
-      />
-      <Select
-        label="Speaker"
-        value={selected_speaker_id}
-        placeholder={is_speakers_loading ? "Loading..." : "Select Speaker"}
-        disabled={!selected_congregation_id || is_speakers_loading}
-        options={speaker_options}
-        on_change={handleSelectSpeaker}
-      />
-      <OutlineSelect
-        label="Outline"
-        value={selected_outline_id}
-        placeholder="Select Outline"
-        outlines={outlines}
-        disabled={!selected_speaker_id}
-        on_change={handleSelectOutline}
-        on_edit_outlines={() => set_is_edit_outlines_open(true)}
-      />
-      <EditSpeakerOutlinesModal
-        is_open={is_edit_outlines_open}
-        on_dismiss={() => set_is_edit_outlines_open(false)}
-        speaker_id={selected_speaker_id ?? undefined}
-      />
-      <Space size="lg" />
-      <TextButton label="Save" on_click={handleSave} disabled={!can_save || is_saving} />
-      <AddCongregationAlert
-        is_open={is_add_congregation_alert_open}
-        on_dismiss={() => set_is_add_congregation_alert_open(false)}
-        on_add={handleAddCongregation}
-      />
+      <IonList inset>
+        <CongregationSelect
+          congregations={host_congregation_options}
+          selected_id={selected_host_congregation_id ?? undefined}
+          pinned_id={own_congregation_id}
+          owner_id={own_congregation_id}
+          label="Host Congregation"
+          disabled={controls_disabled}
+          on_select={handleSelectHost}
+        />
+        <PublisherSelectModal
+          publishers={speakers}
+          selected_id={selected_speaker_id ?? undefined}
+          label="Speaker"
+          disabled={controls_disabled || !selected_host_congregation_id}
+          is_open={speaker_modal_open}
+          on_open_change={set_speaker_modal_open}
+          on_select={handleSelectSpeaker}
+          on_update_speaker_name={rename_speaker}
+          own_congregation_id={own_congregation_id}
+        />
+        <OutlineSelect
+          options={outline_options}
+          all_outlines={all_outlines}
+          speaker_id={selected_speaker_id ?? undefined}
+          selected_id={selected_outline_id ?? undefined}
+          disabled={controls_disabled || !selected_speaker_id}
+          can_edit_outlines={can_edit}
+          on_select={handleSelectOutline}
+        />
+      </IonList>
+
+      <div className="ion-padding" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <IonButton
+          expand="block"
+          disabled={controls_disabled || !can_save || !speaker_ready}
+          onClick={() => void save()}
+        >
+          {is_saving ? "Saving…" : existing_assignment ? "Update" : "Save"}
+        </IonButton>
+        {existing_assignment ? (
+          <IonButton
+            expand="block"
+            fill="outline"
+            color="danger"
+            disabled={controls_disabled}
+            onClick={handle_remove}
+          >
+            {is_removing ? "Removing…" : "Remove"}
+          </IonButton>
+        ) : null}
+      </div>
+      {error ? (
+        <IonList inset>
+          <IonItem lines="none">
+            <IonNote color="danger">{error}</IonNote>
+          </IonItem>
+        </IonList>
+      ) : null}
     </>
   );
 }

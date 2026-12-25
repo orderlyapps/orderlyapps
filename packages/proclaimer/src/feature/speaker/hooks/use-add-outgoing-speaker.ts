@@ -1,130 +1,255 @@
+import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery, eq } from "@tanstack/react-db";
-import { useLocalSpeakers } from "./use-local-speakers.ts";
+import { useIonRouter, useIonToast } from "@ionic/react";
 import {
   congregationCollection,
   useStoredCongregation,
+  type Congregation,
 } from "@amodeo/proclaimer/feature/congregation";
+import { publisherCollection, type Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { outlineCollection } from "../collections/outline.ts";
 import { speakerAssignmentCollection } from "../collections/speaker-assignment.ts";
 import { speakerOutlineCollection } from "../collections/speaker-outline.ts";
-import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { makeCompositeKey } from "@amodeo/proclaimer/database/util/composite-key";
-import type { Congregation } from "@amodeo/proclaimer/feature/congregation";
+import {
+  outgoingHostCongregations,
+  talkSpeakers,
+  talkOutlineOptions,
+  assignedSpeakerIdsThisWeek,
+  type SelectOption,
+} from "../utils/speaker-assignment-options.ts";
 import type { Outline } from "../schemas/outline.ts";
 import type { SpeakerAssignment } from "../schemas/speaker-assignment.ts";
 import type { SpeakerOutline } from "../schemas/speaker-outline.ts";
 
-export const ADD_NEW_CONGREGATION_VALUE = "add_new";
-
 interface UseAddOutgoingSpeakerProps {
   week_id: string;
-  selected_congregation_id: string | null;
-  selected_speaker_id: string | null;
-  selected_outline_id: string | null;
+  /** When set, the hook edits the existing assignment hosted by this congregation. */
+  host_congregation_id?: string;
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: unknown }).code === "23505"
+  );
 }
 
 export function useAddOutgoingSpeaker({
   week_id,
-  selected_congregation_id,
-  selected_speaker_id,
-  selected_outline_id,
+  host_congregation_id,
 }: UseAddOutgoingSpeakerProps) {
-  const current_congregation_id = useStoredCongregation()?.id ?? "";
+  const router = useIonRouter();
+  const [presentToast] = useIonToast();
+  const own_congregation_id = useStoredCongregation()?.id ?? "";
 
-  const { data: all_congregations } = useLiveQuery((q) =>
+  const { data: all_congregations, isLoading: is_congregations_loading } = useLiveQuery((q) =>
     q.from({ c: congregationCollection }).orderBy(({ c }) => c.name),
   );
 
-  const { local_speakers, is_loading: is_speakers_loading } = useLocalSpeakers();
+  const { data: all_publishers, isLoading: is_publishers_loading } = useLiveQuery((q) =>
+    q.from({ p: publisherCollection }).orderBy(({ p }) => p.last_name),
+  );
 
-  const { data: all_outlines } = useLiveQuery((q) =>
+  const { data: all_outlines, isLoading: is_outlines_loading } = useLiveQuery((q) =>
     q.from({ o: outlineCollection }).orderBy(({ o }) => o.id),
   );
 
-  const { data: all_speaker_outlines } = useLiveQuery((q) =>
+  const { data: all_speaker_outlines, isLoading: is_speaker_outlines_loading } = useLiveQuery((q) =>
     q.from({ so: speakerOutlineCollection }),
   );
 
-  const { data: existing_assignments } = useLiveQuery(
+  const { data: week_assignments, isLoading: is_assignments_loading } = useLiveQuery(
     (q) => q.from({ sa: speakerAssignmentCollection }).where(({ sa }) => eq(sa.week_id, week_id)),
     [week_id],
   );
 
-  const congregations = ((all_congregations as Congregation[] | undefined) ?? []).filter(
-    (c) => c.id !== current_congregation_id,
+  const congregations = (all_congregations as Congregation[] | undefined) ?? [];
+  const publishers = (all_publishers as Publisher[] | undefined) ?? [];
+  const outlines = (all_outlines as Outline[] | undefined) ?? [];
+  const speaker_outlines = (all_speaker_outlines as SpeakerOutline[] | undefined) ?? [];
+  const assignments = (week_assignments as SpeakerAssignment[] | undefined) ?? [];
+
+  const [selected_host_congregation_id, set_selected_host_congregation_id] = useState<
+    string | null
+  >(host_congregation_id ?? null);
+  const [selected_speaker_id, set_selected_speaker_id] = useState<string | null>(null);
+  const [selected_outline_id, set_selected_outline_id] = useState<string | null>(null);
+  const [initialized_key, set_initialized_key] = useState<string | null>(null);
+  const [is_saving, set_is_saving] = useState(false);
+  const [is_removing, set_is_removing] = useState(false);
+  const [error, set_error] = useState<string | null>(null);
+
+  const is_loading =
+    is_congregations_loading ||
+    is_publishers_loading ||
+    is_outlines_loading ||
+    is_speaker_outlines_loading ||
+    is_assignments_loading;
+
+  const host_congregation_options = useMemo(
+    () => outgoingHostCongregations(congregations, own_congregation_id),
+    [congregations, own_congregation_id],
   );
 
-  const congregation_options = [
-    ...congregations.map((c) => ({ value: c.id ?? "", label: c.name })),
-    { value: ADD_NEW_CONGREGATION_VALUE, label: "Add New..." },
-  ];
-
-  const speaker_options = local_speakers.map((s) => ({
-    value: s.id ?? "",
-    label: getPublisherDisplayName(s),
-  }));
-
-  const selected_speaker_outline_ids = new Set(
-    ((all_speaker_outlines as SpeakerOutline[] | undefined) ?? [])
-      .filter((so) => so.speaker_id === selected_speaker_id)
-      .map((so) => so.outline_id)
-      .filter((id): id is string => !!id),
+  // Speakers already assigned this week (excluding the row being edited) are
+  // ineligible to give another talk.
+  const assigned_speaker_ids = useMemo(
+    () => assignedSpeakerIdsThisWeek(assignments, week_id, host_congregation_id),
+    [assignments, week_id, host_congregation_id],
   );
 
-  const outlines = selected_speaker_id
-    ? ((all_outlines as Outline[] | undefined) ?? []).filter((o) =>
-        selected_speaker_outline_ids.has(o.id),
-      )
-    : [];
+  const speakers = useMemo(
+    () =>
+      talkSpeakers(publishers, own_congregation_id, own_congregation_id).filter(
+        (p) => !assigned_speaker_ids.has(p.id ?? ""),
+      ),
+    [publishers, own_congregation_id, assigned_speaker_ids],
+  );
 
-  const can_save = !!selected_congregation_id && !!selected_speaker_id && !!selected_outline_id;
+  const outline_options: SelectOption[] = talkOutlineOptions(
+    speaker_outlines,
+    outlines,
+    selected_speaker_id ?? undefined,
+  );
 
-  async function add_congregation(name: string) {
-    const trimmed_name = name.trim();
-    if (!trimmed_name || !current_congregation_id) return;
-    const new_congregation_id = crypto.randomUUID();
-    const tx = congregationCollection.insert({
-      id: new_congregation_id,
-      name: trimmed_name,
-      congregation_id: current_congregation_id,
+  const existing_assignment = host_congregation_id
+    ? assignments.find((a) => a.congregation_id === host_congregation_id)
+    : undefined;
+
+  const init_key = `${week_id}:${host_congregation_id ?? ""}:${
+    existing_assignment?.speaker_id ?? ""
+  }:${existing_assignment?.outline_id ?? ""}`;
+
+  // Initialize the selection from the existing assignment when editing.
+  useEffect(() => {
+    if (initialized_key === init_key || is_loading || !host_congregation_id) return;
+    set_selected_speaker_id(existing_assignment?.speaker_id ?? null);
+    set_selected_outline_id(existing_assignment?.outline_id ?? null);
+    set_initialized_key(init_key);
+  }, [initialized_key, init_key, is_loading, host_congregation_id, existing_assignment]);
+
+  const can_save = !!selected_host_congregation_id && !!selected_speaker_id;
+
+  function handleSelectHost(congregation_id: string) {
+    set_selected_host_congregation_id(congregation_id);
+    set_selected_speaker_id(null);
+    set_selected_outline_id(null);
+    set_error(null);
+  }
+
+  function handleSelectSpeaker(speaker_id: string) {
+    set_selected_speaker_id(speaker_id);
+    set_selected_outline_id(null);
+    set_error(null);
+  }
+
+  function handleSelectOutline(outline_id: string | undefined) {
+    set_selected_outline_id(outline_id ?? null);
+    set_error(null);
+  }
+
+  async function rename_speaker(publisher_id: string, first_name: string, last_name: string) {
+    const tx = publisherCollection.update(publisher_id, (draft) => {
+      draft.first_name = first_name;
+      draft.last_name = last_name;
     });
     await tx.isPersisted.promise;
-    return new_congregation_id;
   }
 
   async function save() {
-    if (!can_save) return;
-    const target_congregation_id = selected_congregation_id!;
-    const speaker_id = selected_speaker_id!;
-    const existing = ((existing_assignments as SpeakerAssignment[] | undefined) ?? []).find(
-      (a) => a.congregation_id === target_congregation_id,
-    );
+    if (!can_save || !selected_host_congregation_id || !selected_speaker_id || is_saving) {
+      return;
+    }
+    set_is_saving(true);
+    set_error(null);
+    const outline_id = selected_outline_id ?? null;
+    try {
+      const target_host = selected_host_congregation_id;
+      const target_key = makeCompositeKey(week_id, target_host);
+      const speaker_id = selected_speaker_id;
 
-    if (existing) {
-      const key = makeCompositeKey(week_id, target_congregation_id);
-      const tx = speakerAssignmentCollection.update(key, (draft) => {
-        draft.speaker_id = speaker_id;
-        draft.outline_id = selected_outline_id ?? null;
-      });
+      if (host_congregation_id && host_congregation_id !== target_host) {
+        // The collection key includes congregation_id, so moving the host
+        // requires deleting the old row and inserting a new one.
+        await speakerAssignmentCollection.delete(makeCompositeKey(week_id, host_congregation_id))
+          .isPersisted.promise;
+        const move_tx = speakerAssignmentCollection.insert({
+          week_id,
+          congregation_id: target_host,
+          speaker_id,
+          outline_id,
+        });
+        await move_tx.isPersisted.promise;
+      } else {
+        const existing = assignments.find((a) => a.congregation_id === target_host);
+        const tx = existing
+          ? speakerAssignmentCollection.update(target_key, (draft) => {
+              draft.speaker_id = speaker_id;
+              draft.outline_id = outline_id;
+            })
+          : speakerAssignmentCollection.insert({
+              week_id,
+              congregation_id: target_host,
+              speaker_id,
+              outline_id,
+            });
+        await tx.isPersisted.promise;
+      }
+
+      void presentToast({ message: "Outgoing speaker assignment saved.", duration: 1500 });
+      router.push(`/home/speaker/schedule/${week_id}`);
+    } catch (save_error) {
+      set_error(
+        isUniqueViolation(save_error)
+          ? "This congregation already has an outgoing speaker assigned."
+          : "Failed to save the speaker assignment",
+      );
+    } finally {
+      set_is_saving(false);
+    }
+  }
+
+  async function remove() {
+    if (!host_congregation_id || is_removing) return;
+    set_is_removing(true);
+    set_error(null);
+    try {
+      const tx = speakerAssignmentCollection.delete(
+        makeCompositeKey(week_id, host_congregation_id),
+      );
       await tx.isPersisted.promise;
-    } else {
-      const tx = speakerAssignmentCollection.insert({
-        week_id,
-        congregation_id: target_congregation_id,
-        speaker_id,
-        outline_id: selected_outline_id ?? null,
-      });
-      await tx.isPersisted.promise;
+      void presentToast({ message: "Assignment removed.", duration: 1500 });
+      router.push(`/home/speaker/schedule/${week_id}`);
+    } catch {
+      set_error("Failed to remove the assignment");
+    } finally {
+      set_is_removing(false);
     }
   }
 
   return {
-    congregation_options,
-    speaker_options,
-    outlines,
+    selected_host_congregation_id,
+    selected_speaker_id,
+    selected_outline_id,
+    own_congregation_id,
+    host_congregation_options,
+    speakers,
+    outline_options,
+    all_outlines: outlines,
+    existing_assignment,
+    is_loading,
+    is_saving,
+    is_removing,
+    error,
     can_save,
-    is_speakers_loading,
-    add_congregation,
+    handleSelectHost,
+    handleSelectSpeaker,
+    handleSelectOutline,
+    rename_speaker,
     save,
+    remove,
   };
 }
