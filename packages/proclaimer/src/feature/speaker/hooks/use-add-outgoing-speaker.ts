@@ -43,6 +43,13 @@ export function useAddOutgoingSpeaker({
 }: UseAddOutgoingSpeakerProps) {
   const [presentToast] = useIonToast();
   const own_congregation_id = useStoredCongregation()?.id ?? "";
+  // A host id equal to the user's own congregation would collide with the
+  // public talk row; treat it as no host so the public talk is never edited
+  // through this hook.
+  const editing_host_id =
+    host_congregation_id && host_congregation_id !== own_congregation_id
+      ? host_congregation_id
+      : undefined;
 
   const {
     data: all_congregations,
@@ -85,7 +92,7 @@ export function useAddOutgoingSpeaker({
 
   const [selected_host_congregation_id, set_selected_host_congregation_id] = useState<
     string | null
-  >(host_congregation_id ?? null);
+  >(null);
   const [selected_speaker_id, set_selected_speaker_id] = useState<string | null>(null);
   const [selected_outline_id, set_selected_outline_id] = useState<string | null>(null);
   const [initialized_key, set_initialized_key] = useState<string | null>(null);
@@ -123,8 +130,8 @@ export function useAddOutgoingSpeaker({
   // Speakers already assigned this week (excluding the row being edited) are
   // ineligible to give another talk.
   const assigned_speaker_ids = useMemo(
-    () => assignedSpeakerIdsThisWeek(assignments, week_id, host_congregation_id),
-    [assignments, week_id, host_congregation_id],
+    () => assignedSpeakerIdsThisWeek(assignments, week_id, editing_host_id),
+    [assignments, week_id, editing_host_id],
   );
 
   const speakers = useMemo(
@@ -141,28 +148,39 @@ export function useAddOutgoingSpeaker({
     selected_speaker_id ?? undefined,
   );
 
-  const existing_assignment = host_congregation_id
-    ? assignments.find((a) => a.congregation_id === host_congregation_id)
+  const existing_assignment = editing_host_id
+    ? assignments.find((a) => a.congregation_id === editing_host_id)
     : undefined;
 
-  const init_key = `${week_id}:${host_congregation_id ?? ""}:${
+  const init_key = `${week_id}:${own_congregation_id}:${editing_host_id ?? ""}:${
     existing_assignment?.speaker_id ?? ""
   }:${existing_assignment?.outline_id ?? ""}`;
 
-  // Initialize the selection from the existing assignment when editing.
+  // Initialize the selection from the existing assignment when editing. The
+  // host is only preselected when it is still an eligible option (e.g. the
+  // congregation wasn't deleted).
   useEffect(() => {
-    if (initialized_key === init_key || is_loading || !host_congregation_id) return;
+    if (initialized_key === init_key || is_loading || !editing_host_id) return;
+    const host_is_option = host_congregation_options.some((c) => c.id === editing_host_id);
+    set_selected_host_congregation_id(host_is_option ? editing_host_id : null);
     set_selected_speaker_id(existing_assignment?.speaker_id ?? null);
     set_selected_outline_id(existing_assignment?.outline_id ?? null);
     set_initialized_key(init_key);
-  }, [initialized_key, init_key, is_loading, host_congregation_id, existing_assignment]);
+  }, [
+    initialized_key,
+    init_key,
+    is_loading,
+    editing_host_id,
+    existing_assignment,
+    host_congregation_options,
+  ]);
 
   const can_save = !!selected_host_congregation_id && !!selected_speaker_id;
 
   function handleSelectHost(congregation_id: string) {
+    // Outgoing speakers always come from the user's own congregation, so the
+    // speaker/outline selection stays valid when the host changes.
     set_selected_host_congregation_id(congregation_id);
-    set_selected_speaker_id(null);
-    set_selected_outline_id(null);
     set_error(null);
   }
 
@@ -197,18 +215,37 @@ export function useAddOutgoingSpeaker({
       const target_key = makeCompositeKey(week_id, target_host);
       const speaker_id = selected_speaker_id;
 
-      if (host_congregation_id && host_congregation_id !== target_host) {
+      if (editing_host_id && editing_host_id !== target_host && existing_assignment) {
         // The collection key includes congregation_id, so moving the host
         // requires deleting the old row and inserting a new one.
-        await speakerAssignmentCollection.delete(makeCompositeKey(week_id, host_congregation_id))
+        const source = existing_assignment;
+        const target_exists = assignments.some((a) => a.congregation_id === target_host);
+        if (target_exists) {
+          set_error("That congregation already has a speaker assigned this week.");
+          return;
+        }
+        await speakerAssignmentCollection.delete(makeCompositeKey(week_id, editing_host_id))
           .isPersisted.promise;
-        const move_tx = speakerAssignmentCollection.insert({
-          week_id,
-          congregation_id: target_host,
-          speaker_id,
-          outline_id,
-        });
-        await move_tx.isPersisted.promise;
+        try {
+          const move_tx = speakerAssignmentCollection.insert({
+            week_id,
+            congregation_id: target_host,
+            speaker_id,
+            outline_id,
+          });
+          await move_tx.isPersisted.promise;
+        } catch (move_error) {
+          // Best-effort restore so a failed move doesn't lose the assignment.
+          await speakerAssignmentCollection
+            .insert({
+              week_id: source.week_id,
+              congregation_id: source.congregation_id,
+              speaker_id: source.speaker_id,
+              outline_id: source.outline_id ?? null,
+            })
+            .isPersisted.promise.catch(() => {});
+          throw move_error;
+        }
       } else {
         const existing = assignments.find((a) => a.congregation_id === target_host);
         const tx = existing
@@ -229,7 +266,7 @@ export function useAddOutgoingSpeaker({
     } catch (save_error) {
       set_error(
         isUniqueViolation(save_error)
-          ? "This congregation already has an outgoing speaker assigned."
+          ? "This speaker or congregation already has an assignment this week."
           : "Failed to save the speaker assignment",
       );
     } finally {
@@ -238,13 +275,11 @@ export function useAddOutgoingSpeaker({
   }
 
   async function remove() {
-    if (!host_congregation_id || is_removing) return;
+    if (!editing_host_id || is_removing) return;
     set_is_removing(true);
     set_error(null);
     try {
-      const tx = speakerAssignmentCollection.delete(
-        makeCompositeKey(week_id, host_congregation_id),
-      );
+      const tx = speakerAssignmentCollection.delete(makeCompositeKey(week_id, editing_host_id));
       await tx.isPersisted.promise;
       void presentToast({ message: "Assignment removed.", duration: 1500 });
     } catch {

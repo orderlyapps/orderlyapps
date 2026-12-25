@@ -33,7 +33,11 @@ import {
 import { smsUriWithBody } from "../../../midweek-meeting/utils/assignment-messages.ts";
 import { weekendAssignmentCollection } from "../../collections/weekend-assignment.ts";
 import type { WeekendAssignment } from "../../schemas/weekend-assignment.ts";
-import { buildWeekendProgram, publicTalkAssignmentId } from "../../utils/build-weekend-program.ts";
+import {
+  buildWeekendProgram,
+  parseOutgoingAssignmentId,
+  publicTalkAssignmentId,
+} from "../../utils/build-weekend-program.ts";
 import { buildWeekendAssignmentMessages } from "../../utils/weekend-assignment-messages.ts";
 import { CircuitVisitBanner } from "./components/event-banners/circuit-visit-banner/CircuitVisitBanner.tsx";
 import { WeekendMeetingReplacementBanner } from "./components/event-banners/weekend-meeting-replacement-banner/WeekendMeetingReplacementBanner.tsx";
@@ -55,9 +59,16 @@ function weekendAssignmentHref(
   week_id: string,
   can_edit_weekend: boolean,
   can_edit_public_talk: boolean,
+  can_edit_outgoing: boolean,
 ): string | undefined {
   if (item.is_read_only) {
     return undefined;
+  }
+  const outgoing = parseOutgoingAssignmentId(item.id);
+  if (outgoing) {
+    return can_edit_outgoing && outgoing.host_congregation_id
+      ? `/schedules/weekend-meeting/${week_id}/add-outgoing-speaker/${outgoing.host_congregation_id}`
+      : undefined;
   }
   if (item.id === publicTalkAssignmentId) {
     return can_edit_public_talk ? `/schedules/weekend-meeting/${week_id}/public-talk` : undefined;
@@ -197,6 +208,7 @@ export function WeekendSchedule({ week_id }: { week_id: string }) {
                             week_id,
                             can_edit_weekend,
                             can_edit_public_talk,
+                            can_edit_outgoing,
                           )}
                           current_publisher_id={publisher?.id}
                           message_action={

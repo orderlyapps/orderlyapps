@@ -8,7 +8,14 @@ import { CongregationSelect } from "../../shared/congregation-select/Congregatio
 import { PublisherSelectModal } from "../../shared/publisher-select-modal/PublisherSelectModal.tsx";
 import { OutlineSelect } from "../../shared/outline-select/OutlineSelect.tsx";
 
-export function AddOutgoingSpeakerContent({ week_id }: { week_id: string }) {
+export function AddOutgoingSpeakerContent({
+  week_id,
+  host_congregation_id,
+}: {
+  week_id: string;
+  /** When set, edits the existing assignment hosted by this congregation. */
+  host_congregation_id?: string;
+}) {
   const permissions = usePermissions();
   const [speaker_modal_open, set_speaker_modal_open] = useState(false);
   const [presentAlert] = useIonAlert();
@@ -35,7 +42,7 @@ export function AddOutgoingSpeakerContent({ week_id }: { week_id: string }) {
     rename_speaker,
     save,
     remove,
-  } = useAddOutgoingSpeaker({ week_id });
+  } = useAddOutgoingSpeaker({ week_id, host_congregation_id });
 
   const can_edit =
     permissions.has_speaker || permissions.has_congregation_admin || permissions.is_super_admin;

@@ -445,7 +445,7 @@ function App() {
         <Route path="/home/speaker/schedule/:week_id?" component={SpeakerSchedulePage} exact />
         <Route path="/home/speaker/schedule/:week_id/edit" component={SpeakerEditTalkPage} exact />
         <Route
-          path="/home/speaker/schedule/:week_id/add-outgoing-speaker"
+          path="/home/speaker/schedule/:week_id/add-outgoing-speaker/:host_congregation_id?"
           component={AddOutgoingSpeakerPage}
           exact
         />
@@ -539,7 +539,7 @@ function App() {
           exact
         />
         <Route
-          path="/schedules/weekend-meeting/:week_id/add-outgoing-speaker"
+          path="/schedules/weekend-meeting/:week_id/add-outgoing-speaker/:host_congregation_id?"
           component={AddOutgoingSpeakerPage}
           exact
         />

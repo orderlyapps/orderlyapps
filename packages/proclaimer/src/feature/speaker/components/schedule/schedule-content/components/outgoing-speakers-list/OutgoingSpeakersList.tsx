@@ -76,16 +76,27 @@ export function OutgoingSpeakersList({ week_id }: OutgoingSpeakersListProps) {
                 : "Unknown Speaker"
             }
             value={assignment.target_congregation_name}
+            router_link={
+              can_edit
+                ? `/home/speaker/schedule/${week_id}/add-outgoing-speaker/${assignment.congregation_id}`
+                : undefined
+            }
             end_detail={
               can_edit && (
-                <DeleteIconButton
-                  slot="end"
-                  on_click={() =>
-                    speakerAssignmentCollection.delete(
-                      makeCompositeKey(assignment.week_id, assignment.congregation_id),
-                    )
-                  }
-                />
+                <span
+                  onClick={(event) => {
+                    event.stopPropagation();
+                  }}
+                >
+                  <DeleteIconButton
+                    slot="end"
+                    on_click={() =>
+                      speakerAssignmentCollection.delete(
+                        makeCompositeKey(assignment.week_id, assignment.congregation_id),
+                      )
+                    }
+                  />
+                </span>
               )
             }
           />
