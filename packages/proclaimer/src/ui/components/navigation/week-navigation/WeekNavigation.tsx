@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId } from "react";
 import {
   IonButton,
   IonCol,
@@ -25,8 +25,8 @@ type WeekNavigationProps = {
 
 export const WeekNavigation = ({ week_id, weeksToDisplay = 20 }: WeekNavigationProps) => {
   const router = useIonRouter();
+  const triggerId = `week-popover-trigger-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const weekLabel = getTheocraticWeekLabel(week_id);
-  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const currentDate = parseISO(week_id);
   const weekOptions = Array.from({ length: weeksToDisplay }, (_, i) => {
@@ -65,27 +65,17 @@ export const WeekNavigation = ({ week_id, weeksToDisplay = 20 }: WeekNavigationP
               <IonIcon icon={chevronBackOutline} slot="icon-only" size="large" />
             </IonButton>
           </IonCol>
-          <IonCol
-            id="week-popover-trigger"
-            className="ion-text-center ion-align-self-center"
-            onClick={() => setPopoverOpen(true)}
-          >
+          <IonCol id={triggerId} className="ion-text-center ion-align-self-center">
             <Body color="primary" size="sm" bold>
               {weekLabel}
             </Body>
           </IonCol>
-          <IonPopover
-            id="week-nav"
-            trigger="week-popover-trigger"
-            isOpen={popoverOpen}
-            onDidDismiss={() => setPopoverOpen(false)}
-          >
+          <IonPopover trigger={triggerId} dismissOnSelect>
             <IonList>
               {weekOptions.map((option) => (
                 <IonItem
                   key={option.weekId}
                   onClick={() => {
-                    setPopoverOpen(false);
                     if (!option.isCurrent) {
                       router.push(getUpdatedPath(option.weekId), "none", "replace");
                     }
