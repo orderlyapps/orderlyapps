@@ -11,14 +11,14 @@ import {
   type Street,
   type Suburb,
 } from "@amodeo/proclaimer/feature/territory";
-import type { ContactWithDetails } from "../../types.ts";
+import type { ContactWithDetails, ContactsExportFilter } from "../../types.ts";
 
 /**
  * Custom hook to fetch contacts (publishers) with their contact details for export
  * Combines data from main publisher collection and local publisher collection
- * Filters for elders specifically as this is for the elder contacts list
+ * @param filter Which publisher list to export: "active" (default), "inactive", or "removed"
  */
-export function useContactsForExport() {
+export function useContactsForExport(filter: ContactsExportFilter = "active") {
   // Fetch main publisher data
   const publishersQuery = useLiveQuery((q) => q.from({ publisher: publisherCollection }));
 
@@ -93,20 +93,23 @@ export function useContactsForExport() {
             : undefined,
         };
       })
-      .filter(
-        (publisher) =>
-          !publisher.archived_at &&
-          (publisher.standing === "unbaptised_publisher" ||
-            (
-              [
-                "publisher",
-                "regular_pioneer",
-                "continuous_auxiliary",
-                "special_pioneer",
-                "circuit_overseer",
-              ] as Publisher["type"][]
-            ).includes(publisher.type)),
-      )
+      .filter((publisher) => {
+        if (publisher.archived_at) return false;
+        if (filter === "inactive") return publisher.type === "inactive";
+        if (filter === "removed") return publisher.type === "removed";
+        return (
+          publisher.standing === "unbaptised_publisher" ||
+          (
+            [
+              "publisher",
+              "regular_pioneer",
+              "continuous_auxiliary",
+              "special_pioneer",
+              "circuit_overseer",
+            ] as Publisher["type"][]
+          ).includes(publisher.type)
+        );
+      })
       .sort((a, b) => {
         // Sort by last_name, then display_name, then first_name
         const lastNameCompare = a.last_name.localeCompare(b.last_name);

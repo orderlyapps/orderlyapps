@@ -4,21 +4,51 @@ import type React from "react";
 import { useState } from "react";
 import { ContactsPdfDocument } from "./components/contacts-pdf-document/contacts-pdf-document.tsx";
 import { useContactsForExport } from "./hooks/use-contacts-for-export/use-contacts-for-export.ts";
+import type { ContactsExportFilter } from "./types.ts";
 import { Body } from "@amodeo/proclaimer/ui/components/display/text/body/Body";
 import { Spinner } from "@amodeo/proclaimer/ui/components/display/spinner/Spinner";
 
+const VARIANT_DEFAULTS: Record<
+  ContactsExportFilter,
+  { title: string; filename: string; label?: string }
+> = {
+  active: {
+    title: "Elder Contact List",
+    filename: "elder-contact-list",
+  },
+  inactive: {
+    title: "Inactive Publisher Contact List",
+    filename: "inactive-publisher-contact-list",
+    label: "Inactive Publishers",
+  },
+  removed: {
+    title: "Removed Publisher Contact List",
+    filename: "removed-publisher-contact-list",
+    label: "Removed Publishers",
+  },
+};
+
 interface DownloadContactsPdfButtonProps {
+  variant?: ContactsExportFilter;
   title?: string;
   subtitle?: string;
   filename?: string;
+  label?: string;
 }
 
 export const DownloadContactsPdfButton: React.FC<DownloadContactsPdfButtonProps> = ({
-  title = "Elder Contact List",
+  variant = "active",
+  title,
   subtitle,
-  filename = "elder-contact-list",
+  filename,
+  label,
 }) => {
-  const { data: contacts, isLoading, error } = useContactsForExport();
+  const defaults = VARIANT_DEFAULTS[variant];
+  const resolvedTitle = title ?? defaults.title;
+  const resolvedFilename = filename ?? defaults.filename;
+  const resolvedLabel = label ?? defaults.label;
+
+  const { data: contacts, isLoading, error } = useContactsForExport(variant);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const handleDownload = async () => {
@@ -28,14 +58,14 @@ export const DownloadContactsPdfButton: React.FC<DownloadContactsPdfButtonProps>
 
     try {
       const pdfDocument = (
-        <ContactsPdfDocument contacts={contacts} title={title} subtitle={subtitle} />
+        <ContactsPdfDocument contacts={contacts} title={resolvedTitle} subtitle={subtitle} />
       );
 
       const blob = await pdf(pdfDocument).toBlob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${filename}.pdf`;
+      link.download = `${resolvedFilename}.pdf`;
       document.body.appendChild(link);
       try {
         link.click();
@@ -51,7 +81,12 @@ export const DownloadContactsPdfButton: React.FC<DownloadContactsPdfButtonProps>
   };
 
   if (error) {
-    return <Body color="danger">Unable to load contact data for export: {error.message}</Body>;
+    return (
+      <Body color="danger">
+        Unable to load contact data{resolvedLabel ? ` for ${resolvedLabel}` : ""} for export:{" "}
+        {error.message}
+      </Body>
+    );
   }
 
   if (isLoading) {
@@ -59,7 +94,11 @@ export const DownloadContactsPdfButton: React.FC<DownloadContactsPdfButtonProps>
   }
 
   if (contacts.length === 0) {
-    return <Body>No records found to export.</Body>;
+    return (
+      <Body>
+        {resolvedLabel ? `No records found for ${resolvedLabel}.` : "No records found to export."}
+      </Body>
+    );
   }
 
   return (
@@ -76,6 +115,8 @@ export const DownloadContactsPdfButton: React.FC<DownloadContactsPdfButtonProps>
             <IonSpinner name="crescent" style={{ marginRight: "8px" }} />
             Generating PDF...
           </>
+        ) : resolvedLabel ? (
+          `Export ${resolvedLabel} (${contacts.length}) to PDF`
         ) : (
           `Export ${contacts.length} Records to PDF`
         )}

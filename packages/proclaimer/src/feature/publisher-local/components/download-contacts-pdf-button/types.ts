@@ -16,3 +16,8 @@ export interface ContactWithDetails extends Publisher {
     phone?: string;
   };
 }
+
+/**
+ * Which publisher list to export: active publishers, inactive publishers, or removed publishers
+ */
+export type ContactsExportFilter = "active" | "inactive" | "removed";

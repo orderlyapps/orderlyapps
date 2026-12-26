@@ -9,7 +9,10 @@ import {
   IonList,
 } from "@ionic/react";
 import { NavItem } from "@amodeo/proclaimer/ui/components/navigation/nav-item/NavItem";
-import { ImportPublisherDataButton } from "@amodeo/proclaimer/feature/publisher-local";
+import {
+  DownloadContactsPdfButton,
+  ImportPublisherDataButton,
+} from "@amodeo/proclaimer/feature/publisher-local";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 
 function SecretaryPage() {
@@ -37,6 +40,14 @@ function SecretaryPage() {
           <NavItem label="Reports" to="/home/secretary/reports" />
         </IonList>
         <Space />
+        <DownloadContactsPdfButton
+          variant="active"
+          title="Publisher Contact List"
+          filename="publisher-contact-list"
+          label="Active Publishers"
+        />
+        <DownloadContactsPdfButton variant="inactive" />
+        <DownloadContactsPdfButton variant="removed" />
         <ImportPublisherDataButton />
       </IonContent>
     </IonPage>
