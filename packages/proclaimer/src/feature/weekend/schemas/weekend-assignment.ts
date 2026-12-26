@@ -4,7 +4,7 @@ export const weekendAssignmentIDs = ["chairman", "reader"] as const;
 
 export const weekendAssignmentLabels: Record<string, string> = {
   chairman: "Chairman",
-  reader: "Reader",
+  reader: "Watchtower Reader",
 };
 
 export const weekendAssignmentIDSchema = z.union(weekendAssignmentIDs.map((id) => z.literal(id)));

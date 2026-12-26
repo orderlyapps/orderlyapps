@@ -7,100 +7,78 @@ import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
 
 export interface WeekendAssignmentRow {
   week_id: string;
-  assignment_label: string;
-  meeting_label: string;
+  label: string;
   weeks_away: number;
   is_future: boolean;
   is_current: boolean;
 }
 
+export interface WeekendAssignmentHistorySections {
+  past: WeekendAssignmentRow[];
+  current: WeekendAssignmentRow[];
+  future: WeekendAssignmentRow[];
+}
+
+function weeksAway(week_id: string, current_week_id: string): number {
+  return Math.abs(differenceInWeeks(parseISO(week_id), parseISO(current_week_id)));
+}
+
+/** Past (most recent 5, chronological), This Week, and Future rows across the
+ *  publisher's weekend, speaker, and AV assignments. */
 export function buildWeekendHistoryRows(
   publisher_id: string,
   week_id: string,
   weekend_assignments: WeekendAssignment[],
   speaker_assignments: SpeakerAssignment[],
   av_assignments: AvAssignment[],
-): WeekendAssignmentRow[] {
-  const current_date = parseISO(week_id);
+): WeekendAssignmentHistorySections {
+  const rows: WeekendAssignmentRow[] = [];
 
-  const pub_weekend = weekend_assignments.filter((a) => a.participant_id === publisher_id);
-  const pub_speaker = speaker_assignments.filter((a) => a.speaker_id === publisher_id);
-  const pub_av_current = av_assignments.filter(
-    (a) => a.participant_id === publisher_id && a.week_id === week_id,
-  );
-
-  function weekendRow(
-    a: WeekendAssignment,
-    is_current: boolean,
-    is_future: boolean,
-  ): WeekendAssignmentRow {
-    return {
+  for (const a of weekend_assignments) {
+    if (a.participant_id !== publisher_id) continue;
+    rows.push({
       week_id: a.week_id,
-      assignment_label: weekendAssignmentLabels[a.assignment_id] ?? a.assignment_id,
-      meeting_label: "Weekend",
-      weeks_away: Math.abs(differenceInWeeks(parseISO(a.week_id), current_date)),
-      is_future,
-      is_current,
-    };
+      label: `${weekendAssignmentLabels[a.assignment_id] ?? a.assignment_id} (Weekend)`,
+      weeks_away: weeksAway(a.week_id, week_id),
+      is_future: a.week_id > week_id,
+      is_current: a.week_id === week_id,
+    });
   }
 
-  function speakerRow(w: string, is_current: boolean, is_future: boolean): WeekendAssignmentRow {
-    return {
-      week_id: w,
-      assignment_label: "Speaker",
-      meeting_label: "Weekend",
-      weeks_away: Math.abs(differenceInWeeks(parseISO(w), current_date)),
-      is_future,
-      is_current,
-    };
+  for (const a of speaker_assignments) {
+    if (a.speaker_id !== publisher_id) continue;
+    rows.push({
+      week_id: a.week_id,
+      label: "Public Talk (Weekend)",
+      weeks_away: weeksAway(a.week_id, week_id),
+      is_future: a.week_id > week_id,
+      is_current: a.week_id === week_id,
+    });
   }
 
-  const past_weekend = pub_weekend
-    .filter((a) => a.week_id < week_id)
+  for (const a of av_assignments) {
+    if (a.participant_id !== publisher_id) continue;
+    const meeting_label = a.assignment_id.includes("midweek") ? "Midweek AV" : "Weekend AV";
+    rows.push({
+      week_id: a.week_id,
+      label: `${avAssignmentLabels[a.assignment_id] ?? a.assignment_id} (${meeting_label})`,
+      weeks_away: weeksAway(a.week_id, week_id),
+      is_future: a.week_id > week_id,
+      is_current: a.week_id === week_id,
+    });
+  }
+
+  const past = rows
+    .filter((r) => r.week_id < week_id)
     .sort((a, b) => b.week_id.localeCompare(a.week_id))
     .slice(0, 5)
-    .map((a) => weekendRow(a, false, false));
+    .reverse();
 
-  const current_weekend = pub_weekend
-    .filter((a) => a.week_id === week_id)
-    .map((a) => weekendRow(a, true, false));
+  const current = rows.filter((r) => r.week_id === week_id);
 
-  const future_weekend = pub_weekend
-    .filter((a) => a.week_id > week_id)
-    .sort((a, b) => a.week_id.localeCompare(b.week_id))
-    .map((a) => weekendRow(a, false, true));
+  const future = rows
+    .filter((r) => r.week_id > week_id)
+    .sort((a, b) => a.week_id.localeCompare(b.week_id));
 
-  const past_speaker = pub_speaker
-    .filter((a) => a.week_id < week_id)
-    .sort((a, b) => b.week_id.localeCompare(a.week_id))
-    .slice(0, 3)
-    .map((a) => speakerRow(a.week_id, false, false));
-
-  const current_speaker = pub_speaker
-    .filter((a) => a.week_id === week_id)
-    .map((a) => speakerRow(a.week_id, true, false));
-
-  const future_speaker = pub_speaker
-    .filter((a) => a.week_id > week_id)
-    .sort((a, b) => a.week_id.localeCompare(b.week_id))
-    .map((a) => speakerRow(a.week_id, false, true));
-
-  const current_av: WeekendAssignmentRow[] = pub_av_current.map((a) => ({
-    week_id: a.week_id,
-    assignment_label: avAssignmentLabels[a.assignment_id] ?? a.assignment_id,
-    meeting_label: a.assignment_id.includes("midweek") ? "Midweek AV" : "Weekend AV",
-    weeks_away: 0,
-    is_future: false,
-    is_current: true,
-  }));
-
-  return [
-    ...past_weekend,
-    ...current_weekend,
-    ...future_weekend,
-    ...past_speaker,
-    ...current_speaker,
-    ...future_speaker,
-    ...current_av,
-  ].sort((a, b) => a.week_id.localeCompare(b.week_id));
+  return { past, current, future };
 }

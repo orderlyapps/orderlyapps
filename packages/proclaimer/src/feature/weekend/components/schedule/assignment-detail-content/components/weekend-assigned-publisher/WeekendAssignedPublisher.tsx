@@ -7,12 +7,14 @@ import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 interface WeekendAssignedPublisherProps {
   label: string;
   assignee: Publisher | undefined;
+  can_edit: boolean;
   on_delete: () => void;
 }
 
 export function WeekendAssignedPublisher({
   label,
   assignee,
+  can_edit,
   on_delete,
 }: WeekendAssignedPublisherProps) {
   if (!assignee) return null;
@@ -23,12 +25,14 @@ export function WeekendAssignedPublisher({
         label={label}
         value={getPublisherDisplayName(assignee)}
         end_detail={
-          <DeleteIconButton
-            alert_header="Remove Assignment"
-            alert_message="Remove this publisher from the assignment?"
-            confirm_text="Remove"
-            on_click={on_delete}
-          />
+          can_edit ? (
+            <DeleteIconButton
+              alert_header="Remove Assignment"
+              alert_message="Remove this publisher from the assignment?"
+              confirm_text="Remove"
+              on_click={on_delete}
+            />
+          ) : undefined
         }
       />
     </IonList>

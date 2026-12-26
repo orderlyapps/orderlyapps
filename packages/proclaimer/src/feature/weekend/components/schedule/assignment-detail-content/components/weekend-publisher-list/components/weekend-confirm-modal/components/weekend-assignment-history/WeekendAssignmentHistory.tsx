@@ -1,9 +1,12 @@
-import { IonList } from "@ionic/react";
-import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
+import { IonItem, IonLabel, IonList, IonNote } from "@ionic/react";
 import type { AvAssignment } from "@amodeo/proclaimer/feature/av";
 import type { WeekendAssignment } from "../../../../../../../../../schemas/weekend-assignment.ts";
 import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
-import { buildWeekendHistoryRows } from "../../../../../../../../../utils/build-weekend-history-rows.ts";
+import {
+  buildWeekendHistoryRows,
+  type WeekendAssignmentRow,
+} from "../../../../../../../../../utils/build-weekend-history-rows.ts";
+import { MonthHeader } from "../month-header/MonthHeader.tsx";
 
 interface WeekendAssignmentHistoryProps {
   publisher_id: string;
@@ -13,6 +16,22 @@ interface WeekendAssignmentHistoryProps {
   av_assignments: AvAssignment[];
 }
 
+const section_list_style = { marginTop: 4, marginBottom: 0 } as const;
+
+function renderRow(row: WeekendAssignmentRow, index: number, row_count: number) {
+  return (
+    <IonItem
+      key={`${row.week_id}-${row.label}-${index}`}
+      lines={index === row_count - 1 ? "none" : "inset"}
+    >
+      <IonLabel color={row.is_current ? "primary" : row.is_future ? "medium" : undefined}>
+        {row.label}
+      </IonLabel>
+      {!row.is_current && <IonNote slot="end">{row.weeks_away}w</IonNote>}
+    </IonItem>
+  );
+}
+
 export function WeekendAssignmentHistory({
   publisher_id,
   week_id,
@@ -20,7 +39,7 @@ export function WeekendAssignmentHistory({
   speaker_assignments,
   av_assignments,
 }: WeekendAssignmentHistoryProps) {
-  const rows = buildWeekendHistoryRows(
+  const { past, current, future } = buildWeekendHistoryRows(
     publisher_id,
     week_id,
     weekend_assignments,
@@ -28,27 +47,40 @@ export function WeekendAssignmentHistory({
     av_assignments,
   );
 
-  if (rows.length === 0) return null;
+  if (past.length === 0 && current.length === 0 && future.length === 0) return null;
 
   return (
-    <IonList inset>
-      {rows.map((row, i) => {
-        const weeks_label = row.is_current
-          ? "This week"
-          : row.is_future
-            ? `In ${row.weeks_away}w`
-            : `${row.weeks_away}w ago`;
+    <>
+      {past.length > 0 && (
+        <div>
+          <MonthHeader label="Past" />
+          <IonList inset style={section_list_style}>
+            {past.map((row, index) => renderRow(row, index, past.length))}
+          </IonList>
+        </div>
+      )}
 
-        return (
-          <LabelValueItem
-            key={`${row.week_id}-${row.assignment_label}-${i}`}
-            label={weeks_label}
-            label_size={row.is_current ? "xl" : undefined}
-            label_color={row.is_current ? "primary" : undefined}
-            value={`${row.assignment_label} (${row.meeting_label})`}
-          />
-        );
-      })}
-    </IonList>
+      <div>
+        <MonthHeader label="This Week" />
+        <IonList inset style={section_list_style}>
+          {current.length === 0 ? (
+            <IonItem lines="none">
+              <IonLabel color="medium">—</IonLabel>
+            </IonItem>
+          ) : (
+            current.map((row, index) => renderRow(row, index, current.length))
+          )}
+        </IonList>
+      </div>
+
+      {future.length > 0 && (
+        <div>
+          <MonthHeader label="Future" />
+          <IonList inset style={section_list_style}>
+            {future.map((row, index) => renderRow(row, index, future.length))}
+          </IonList>
+        </div>
+      )}
+    </>
   );
 }

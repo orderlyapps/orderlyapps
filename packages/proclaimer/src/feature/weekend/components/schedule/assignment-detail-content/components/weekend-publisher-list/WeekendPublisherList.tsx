@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { IonChip, IonItem, IonLabel, IonList } from "@ionic/react";
 import { useLiveQuery } from "@tanstack/react-db";
-import { MultiColumnList } from "@amodeo/proclaimer/ui/components/display/multi-column-list/MultiColumnList";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
+import { IonItem, IonLabel, IonList } from "@ionic/react";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { avAssignmentCollection } from "@amodeo/proclaimer/feature/av";
@@ -14,50 +12,59 @@ import {
   weekendAttendantAssignmentIDs,
 } from "@amodeo/proclaimer/feature/av";
 import type { WeekendAssignment } from "../../../../../schemas/weekend-assignment.ts";
+import type { WeekendAssignmentID } from "../../../../../schemas/weekend-assignment.ts";
 import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
-import { useWeekendPresets } from "../../../../../hooks/use-weekend-presets.ts";
-import { useWeekendPublisherStats } from "../../../../../hooks/use-weekend-publisher-stats.ts";
-import { weekendParticipationCollection } from "../../../../../collections/weekend-participation.ts";
-import type { WeekendParticipation } from "../../../../../schemas/weekend-participation.ts";
-import { WeekendFilterSelect } from "../weekend-filter-select/WeekendFilterSelect.tsx";
+import {
+  eligibleWeekendPublishers,
+  sortWeekendPublishersByStats,
+  weekendSameTypeStatLabelFor,
+  weekendStatLabelFor,
+  type WeekendAssignmentStats,
+  type WeekendSortBy,
+} from "../../../../../utils/weekend-assignments.ts";
 import { WeekendConfirmModal } from "./components/weekend-confirm-modal/WeekendConfirmModal.tsx";
+import type { WeekendParticipation } from "../../../../../schemas/weekend-participation.ts";
+
+const statsGridStyle = {
+  display: "grid",
+  gridTemplateColumns: "40px 40px",
+  gap: 8,
+  textAlign: "right",
+} as const;
 
 interface WeekendPublisherListProps {
   publishers: Publisher[];
   selected_id: string | undefined;
+  participation_id: WeekendAssignmentID;
+  participation_types: Map<string, Set<WeekendAssignmentID>>;
+  stats: Map<string, WeekendAssignmentStats>;
+  week_assignment_ids: Set<string>;
   week_id: string;
-  assignment_id: string;
-  on_select: (publisher_id: string) => void;
+  sort_by: WeekendSortBy;
+  congregation_id?: string;
+  participations: WeekendParticipation[];
+  assignment_label: string;
+  on_select: (publisher: Publisher) => void;
+  on_remove_participant: (publisher_id: string) => void;
 }
 
 export function WeekendPublisherList({
   publishers,
   selected_id,
+  participation_id,
+  participation_types,
+  stats,
+  week_assignment_ids,
   week_id,
-  assignment_id,
+  sort_by,
+  congregation_id,
+  participations,
+  assignment_label,
   on_select,
+  on_remove_participant,
 }: WeekendPublisherListProps) {
   const [confirm_publisher, set_confirm_publisher] = useState<Publisher | undefined>(undefined);
-  const presets_api = useWeekendPresets(assignment_id);
-  const {
-    participation_types,
-    stat_participation_types,
-    min_weeks_away_closest,
-    min_avg_weeks_between,
-  } = presets_api.active_preset.filter;
-  const sort_order = presets_api.active_preset.sort_order;
 
-  const stats = useWeekendPublisherStats(stat_participation_types, week_id);
-
-  const { data: allParticipations } = useLiveQuery((q) =>
-    q.from({ wp: weekendParticipationCollection }),
-  );
-  const participation_type_set = new Set(participation_types);
-  const participant_ids = new Set(
-    ((allParticipations as WeekendParticipation[] | undefined) ?? [])
-      .filter((p) => participation_type_set.has(p.participation_id))
-      .map((p) => p.participant_id),
-  );
   const { data: allAvAssignments } = useLiveQuery((q) => q.from({ aa: avAssignmentCollection }));
   const { data: allWeekendAssignments } = useLiveQuery((q) =>
     q.from({ wa: weekendAssignmentCollection }),
@@ -78,106 +85,105 @@ export function WeekendPublisherList({
     .forEach((a) => busyPublisherIds.add(a.participant_id));
 
   ((allWeekendAssignments as WeekendAssignment[] | undefined) ?? [])
-    .filter((a) => a.week_id === week_id)
+    .filter(
+      (a) => a.week_id === week_id && (!congregation_id || a.congregation_id === congregation_id),
+    )
     .forEach((a) => busyPublisherIds.add(a.participant_id));
 
   ((allSpeakerAssignments as SpeakerAssignment[] | undefined) ?? [])
     .filter((a) => a.week_id === week_id)
     .forEach((a) => busyPublisherIds.add(a.speaker_id));
 
-  const active = publishers.filter((p) => {
-    if (p.archived_at) return false;
-    if (p.gender !== "male") return false;
-    if (p.id && !participant_ids.has(p.id)) return false;
-    const pub_stats = p.id ? stats.get(p.id) : undefined;
-    if (min_weeks_away_closest > 0) {
-      const w = pub_stats?.weeks_away_closest;
-      if (w !== null && w !== undefined && w < min_weeks_away_closest) return false;
-    }
-    if (min_avg_weeks_between > 0) {
-      const a = pub_stats?.avg_weeks_between;
-      if (a !== null && a !== undefined && a < min_avg_weeks_between) return false;
-    }
-    return true;
-  });
+  const eligible = eligibleWeekendPublishers(
+    publishers,
+    participation_types,
+    participation_id,
+    congregation_id,
+  );
 
-  const sorted = [...active].sort((a, b) => {
-    if (sort_order === "alphabetical") {
-      return a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name);
-    }
-    const sa = a.id ? stats.get(a.id) : undefined;
-    const sb = b.id ? stats.get(b.id) : undefined;
-    const va = sort_order === "weeks_away_closest" ? sa?.weeks_away_closest : sa?.avg_weeks_between;
-    const vb = sort_order === "weeks_away_closest" ? sb?.weeks_away_closest : sb?.avg_weeks_between;
-    if (va === null || va === undefined) return 1;
-    if (vb === null || vb === undefined) return -1;
-    return vb - va;
-  });
-
-  function getStatLabel(publisher_id: string | undefined): string | undefined {
-    if (!publisher_id) return undefined;
-    const s = stats.get(publisher_id);
-    if (!s) return undefined;
-    if (sort_order === "weeks_away_closest" && s.weeks_away_closest !== null) {
-      return `${s.weeks_away_closest}w`;
-    }
-    if (sort_order === "avg_weeks_between" && s.avg_weeks_between !== null) {
-      return `~${Math.round(s.avg_weeks_between)}w`;
-    }
-    return undefined;
+  if (eligible.length === 0) {
+    return (
+      <IonList inset>
+        <IonItem lines="none">
+          <IonLabel color="medium">No weekend participants for this role yet.</IonLabel>
+        </IonItem>
+      </IonList>
+    );
   }
+
+  const sorted = sortWeekendPublishersByStats(eligible, stats, sort_by);
 
   return (
     <>
-      <WeekendFilterSelect
-        presets={presets_api.presets}
-        active_preset={presets_api.active_preset}
-        is_default_active={presets_api.is_default_active}
-        on_select_preset={presets_api.selectPreset}
-        on_create_preset={presets_api.createPreset}
-        on_rename_preset={presets_api.renamePreset}
-        on_delete_preset={presets_api.deletePreset}
-        on_change={presets_api.updatePreset}
-      />
-      {active.length === 0 ? (
-        <IonList className="ion-margin" inset>
-          <IonItem>
-            <IonLabel color="medium">No publishers found.</IonLabel>
-          </IonItem>
-        </IonList>
-      ) : null}
-      <MultiColumnList<Publisher>
-        items={sorted}
-        get_id={(p) => p.id ?? ""}
-        render_item={(p) => {
-          const is_selected = selected_id === p.id;
-          const is_busy = !is_selected && !!p.id && busyPublisherIds.has(p.id);
-          const stat_label = getStatLabel(p.id);
+      <IonList inset>
+        <IonItem lines="none">
+          <IonLabel color="medium" style={{ fontWeight: 700 }}>
+            {eligible.length} participants
+          </IonLabel>
+          <div
+            slot="end"
+            style={{
+              ...statsGridStyle,
+              color: "var(--ion-color-medium)",
+              fontSize: 12,
+            }}
+          >
+            <span>This</span>
+            <span>Any</span>
+          </div>
+        </IonItem>
+      </IonList>
+      <IonList inset>
+        {sorted.map((publisher, index) => {
+          const publisher_id = publisher.id ?? "";
+          const selected = selected_id === publisher_id;
+          const has_week_assignment =
+            week_assignment_ids.has(publisher_id) || busyPublisherIds.has(publisher_id);
+          const this_stat_label = weekendSameTypeStatLabelFor(publisher_id, stats) ?? "—";
+          const any_stat_label = weekendStatLabelFor(publisher_id, stats) ?? "—";
           return (
             <IonItem
+              key={publisher_id}
               button
               detail={false}
-              color={is_selected ? "primary" : undefined}
-              onClick={() => set_confirm_publisher(p)}
+              lines={index === sorted.length - 1 ? "none" : "inset"}
+              onClick={() => set_confirm_publisher(publisher)}
             >
-              <IonLabel color={is_busy ? "warning" : undefined}>
-                {getPublisherDisplayName(p)}
+              <IonLabel
+                color={selected ? "primary" : has_week_assignment ? "warning" : undefined}
+                style={selected ? { fontSize: 17, fontWeight: 700 } : undefined}
+              >
+                {getPublisherDisplayName(publisher)}
               </IonLabel>
-              {stat_label && !is_selected && <IonChip color="medium">{stat_label}</IonChip>}
+              <div slot="end" style={{ ...statsGridStyle, fontSize: 14 }}>
+                <span style={{ fontWeight: sort_by === "same_type" ? 700 : undefined }}>
+                  {this_stat_label}
+                </span>
+                <span style={{ fontWeight: sort_by !== "same_type" ? 700 : undefined }}>
+                  {any_stat_label}
+                </span>
+              </div>
             </IonItem>
           );
-        }}
-      />
-      <Space size="2xl" />
+        })}
+      </IonList>
       <WeekendConfirmModal
         is_open={confirm_publisher !== undefined}
         publisher={confirm_publisher}
+        assignment_label={assignment_label}
+        participation_id={participation_id}
+        participations={participations}
         week_id={week_id}
         weekend_assignments={(allWeekendAssignments as WeekendAssignment[] | undefined) ?? []}
         speaker_assignments={(allSpeakerAssignments as SpeakerAssignment[] | undefined) ?? []}
         av_assignments={(allAvAssignments as AvAssignment[] | undefined) ?? []}
         on_dismiss={() => set_confirm_publisher(undefined)}
-        on_confirm={() => on_select(confirm_publisher?.id ?? "")}
+        on_confirm={() => {
+          if (confirm_publisher) {
+            on_select(confirm_publisher);
+          }
+        }}
+        on_remove_participant={on_remove_participant}
       />
     </>
   );
