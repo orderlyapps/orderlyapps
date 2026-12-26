@@ -28,7 +28,17 @@ export interface ProclaimerRxCollections {
 addRxPlugin(RxDBMigrationSchemaPlugin);
 if (import.meta.env.DEV) addRxPlugin(RxDBDevModePlugin);
 
-const storage = getRxStorageDexie();
+const storage = getRxStorageDexie({
+  onCreate: (dexieDb) => {
+    // The dexie storage creates instances with autoOpen: false, so once the
+    // underlying connection closes (tab freeze, versionchange, etc.) every
+    // query fails with "Database has been closed" until reload. Reopen the
+    // connection on the next tick so the database self-heals.
+    dexieDb.on("close", () => {
+      setTimeout(() => void dexieDb.open().catch(() => {}), 0);
+    });
+  },
+});
 
 export const rxdb = await createRxDatabase<ProclaimerRxCollections>({
   name: "mydatabase",
