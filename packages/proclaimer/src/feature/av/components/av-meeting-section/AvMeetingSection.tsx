@@ -23,18 +23,21 @@ export function AvMeetingSection({
   title,
   assignment_ids,
   meeting_label = "Midweek Meeting",
+  edit_path_prefix,
 }: {
   week_id: string;
   title: string;
   assignment_ids: AvAssignmentID[];
   meeting_label?: string;
+  edit_path_prefix?: string;
 }) {
   const congregation_id = useStoredCongregation()?.id;
   const permissions = usePermissions();
   const publisher = useStoredPublisher();
   const phone_lookup = usePublisherPhoneLookup();
-  const can_message =
+  const can_edit =
     permissions.has_av_overseer || permissions.has_congregation_admin || permissions.is_super_admin;
+  const can_message = can_edit;
   const week_label = getTheocraticWeekLabel(week_id, { format: "week-range-capital-case" });
   const { data: assignments } = useLiveQuery(
     (q) =>
@@ -105,6 +108,11 @@ export function AvMeetingSection({
               }}
               color="medium"
               is_last={index === assignment_ids.length - 1}
+              href={
+                can_edit && edit_path_prefix
+                  ? `${edit_path_prefix}/${week_id}/av-assignment/${id}`
+                  : undefined
+              }
               current_publisher_id={publisher?.id}
               message_action={message}
             />

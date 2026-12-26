@@ -1,77 +1,200 @@
-import { IonItem, IonLabel, IonList, IonNote } from "@ionic/react";
+import { useState } from "react";
+import { useLiveQuery } from "@tanstack/react-db";
+import { IonItem, IonLabel, IonList } from "@ionic/react";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
-import { MultiColumnList } from "@amodeo/proclaimer/ui/components/display/multi-column-list/MultiColumnList";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
-import type { AvPublisherStats } from "../../../../utils/compute-av-stats.ts";
+import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
+import { avAssignmentCollection } from "../../../../collections/av-assignment.ts";
+import { midweekMeetingAssignmentCollection } from "../../../../../midweek-meeting/collections/midweek-meeting-assignment.ts";
+import { weekendAssignmentCollection } from "@amodeo/proclaimer/feature/weekend";
+import { speakerAssignmentCollection } from "@amodeo/proclaimer/feature/speaker";
+import type { AvAssignment, AvAssignmentID } from "../../../../schemas/av-assignment.ts";
+import type { MidweekMeetingAssignment } from "../../../../../midweek-meeting/schemas/midweek-meeting-assignment.ts";
+import type { WeekendAssignment } from "@amodeo/proclaimer/feature/weekend";
+import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
+import type { AvParticipation } from "../../../../schemas/av-participation.ts";
 import type { AvParticipationType } from "../../../../utils/av-participation-type-labels.ts";
-import { sortAvPublishers } from "../../../../utils/sort-av-publishers.ts";
-import { getAvStatLabel } from "../../../../utils/get-av-stat-label.ts";
-import { AvPublisherListItem } from "../av-publisher-list-item/AvPublisherListItem.tsx";
+import { eligibleAvPublishers } from "../../../../utils/av-assignments.ts";
+import {
+  sortWeekendPublishersByStats,
+  weekendSameTypeStatLabelFor,
+  weekendStatLabelFor,
+  type WeekendAssignmentStats,
+  type WeekendSortBy,
+} from "@amodeo/proclaimer/feature/weekend";
+import { AvConfirmModal } from "../av-confirm-modal/AvConfirmModal.tsx";
+
+const statsGridStyle = {
+  display: "grid",
+  gridTemplateColumns: "40px 40px",
+  gap: 8,
+  textAlign: "right",
+} as const;
 
 interface AvPublisherListProps {
   publishers: Publisher[];
   selected_id: string | undefined;
-  on_select: (publisher_id: string) => void;
-  stats: Map<string, AvPublisherStats>;
   participation_type: AvParticipationType;
   participation_types: Map<string, Set<AvParticipationType>>;
-  publisher_ids_with_week_assignment?: Set<string>;
+  stats: Map<string, WeekendAssignmentStats>;
+  sort_by: WeekendSortBy;
+  week_id: string;
+  assignment_id: AvAssignmentID;
+  congregation_id?: string;
+  participations: AvParticipation[];
+  assignment_label: string;
+  on_select: (publisher: Publisher) => void;
+  on_remove_participant: (publisher_id: string) => void;
 }
 
 export function AvPublisherList({
   publishers,
   selected_id,
-  on_select,
-  stats,
   participation_type,
   participation_types,
-  publisher_ids_with_week_assignment,
+  stats,
+  sort_by,
+  week_id,
+  assignment_id,
+  congregation_id,
+  participations,
+  assignment_label,
+  on_select,
+  on_remove_participant,
 }: AvPublisherListProps) {
-  const filtered_publishers = publishers.filter((p) => {
-    if (p.archived_at) return false;
+  const [confirm_publisher, set_confirm_publisher] = useState<Publisher | undefined>(undefined);
 
-    const is_participant = p.id
-      ? (participation_types.get(p.id)?.has(participation_type) ?? false)
-      : false;
-    if (!is_participant) return false;
+  const { data: allAvAssignments } = useLiveQuery((q) => q.from({ aa: avAssignmentCollection }));
+  const { data: allMidweekAssignments } = useLiveQuery((q) =>
+    q.from({ ma: midweekMeetingAssignmentCollection }),
+  );
+  const { data: allWeekendAssignments } = useLiveQuery((q) =>
+    q.from({ wa: weekendAssignmentCollection }),
+  );
+  const { data: allSpeakerAssignments } = useLiveQuery((q) =>
+    q.from({ sa: speakerAssignmentCollection }),
+  );
 
-    return true;
-  });
+  const is_midweek = assignment_id.includes("midweek");
 
-  if (filtered_publishers.length === 0) {
+  const busyPublisherIds = new Set<string>();
+
+  ((allAvAssignments as AvAssignment[] | undefined) ?? [])
+    .filter(
+      (a) =>
+        a.week_id === week_id &&
+        a.participant_id &&
+        a.assignment_id.includes(is_midweek ? "midweek" : "weekend"),
+    )
+    .forEach((a) => busyPublisherIds.add(a.participant_id));
+
+  if (is_midweek) {
+    ((allMidweekAssignments as MidweekMeetingAssignment[] | undefined) ?? [])
+      .filter((a) => a.week_id === week_id && a.participant_id)
+      .forEach((a) => busyPublisherIds.add(a.participant_id));
+  } else {
+    ((allWeekendAssignments as WeekendAssignment[] | undefined) ?? [])
+      .filter(
+        (a) =>
+          a.week_id === week_id &&
+          a.participant_id &&
+          (!congregation_id || a.congregation_id === congregation_id),
+      )
+      .forEach((a) => busyPublisherIds.add(a.participant_id));
+    ((allSpeakerAssignments as SpeakerAssignment[] | undefined) ?? [])
+      .filter((a) => a.week_id === week_id && a.speaker_id)
+      .forEach((a) => busyPublisherIds.add(a.speaker_id));
+  }
+
+  const eligible = eligibleAvPublishers(
+    publishers,
+    participation_types,
+    participation_type,
+    congregation_id,
+  );
+
+  if (eligible.length === 0) {
     return (
-      <IonList className="ion-margin" inset>
-        <IonItem>
-          <IonLabel color="medium">No publishers found.</IonLabel>
+      <IonList inset>
+        <IonItem lines="none">
+          <IonLabel color="medium">No AV participants for this role yet.</IonLabel>
         </IonItem>
       </IonList>
     );
   }
 
-  const sorted = sortAvPublishers(filtered_publishers, stats);
+  const sorted = sortWeekendPublishersByStats(eligible, stats, sort_by);
 
   return (
     <>
-      <IonList className="ion-margin" inset>
-        <IonItem>
-          <IonLabel>{filtered_publishers.length} publishers</IonLabel>
-          <IonNote slot="end">{publishers.length} total</IonNote>
+      <IonList inset>
+        <IonItem lines="none">
+          <IonLabel color="medium" style={{ fontWeight: 700 }}>
+            {eligible.length} participants
+          </IonLabel>
+          <div
+            slot="end"
+            style={{
+              ...statsGridStyle,
+              color: "var(--ion-color-medium)",
+              fontSize: 12,
+            }}
+          >
+            <span>This</span>
+            <span>Any</span>
+          </div>
         </IonItem>
       </IonList>
-      <MultiColumnList<Publisher>
-        items={sorted}
-        get_id={(item) => item.id ?? ""}
-        render_item={(item) => (
-          <AvPublisherListItem
-            publisher={item}
-            selected={selected_id === item.id}
-            stat_label={getAvStatLabel(item.id, stats)}
-            on_select={() => on_select(item.id ?? "")}
-            has_week_assignment={publisher_ids_with_week_assignment?.has(item.id ?? "") ?? false}
-          />
-        )}
+      <IonList inset>
+        {sorted.map((publisher, index) => {
+          const publisher_id = publisher.id ?? "";
+          const selected = selected_id === publisher_id;
+          const has_week_assignment = busyPublisherIds.has(publisher_id);
+          const this_stat_label = weekendSameTypeStatLabelFor(publisher_id, stats) ?? "—";
+          const any_stat_label = weekendStatLabelFor(publisher_id, stats) ?? "—";
+          return (
+            <IonItem
+              key={publisher_id}
+              button
+              detail={false}
+              lines={index === sorted.length - 1 ? "none" : "inset"}
+              onClick={() => set_confirm_publisher(publisher)}
+            >
+              <IonLabel
+                color={selected ? "primary" : has_week_assignment ? "warning" : undefined}
+                style={selected ? { fontSize: 17, fontWeight: 700 } : undefined}
+              >
+                {getPublisherDisplayName(publisher)}
+              </IonLabel>
+              <div slot="end" style={{ ...statsGridStyle, fontSize: 14 }}>
+                <span style={{ fontWeight: sort_by === "same_type" ? 700 : undefined }}>
+                  {this_stat_label}
+                </span>
+                <span style={{ fontWeight: sort_by !== "same_type" ? 700 : undefined }}>
+                  {any_stat_label}
+                </span>
+              </div>
+            </IonItem>
+          );
+        })}
+      </IonList>
+      <AvConfirmModal
+        is_open={confirm_publisher !== undefined}
+        publisher={confirm_publisher}
+        assignment_label={assignment_label}
+        participation_type={participation_type}
+        participations={participations}
+        week_id={week_id}
+        av_assignments={(allAvAssignments as AvAssignment[] | undefined) ?? []}
+        weekend_assignments={(allWeekendAssignments as WeekendAssignment[] | undefined) ?? []}
+        speaker_assignments={(allSpeakerAssignments as SpeakerAssignment[] | undefined) ?? []}
+        on_dismiss={() => set_confirm_publisher(undefined)}
+        on_confirm={() => {
+          if (confirm_publisher) {
+            on_select(confirm_publisher);
+          }
+        }}
+        on_remove_participant={on_remove_participant}
       />
-      <Space size="2xl" />
     </>
   );
 }

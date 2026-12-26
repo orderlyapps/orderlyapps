@@ -6,7 +6,7 @@ import {
   buildWeekendHistoryRows,
   type WeekendAssignmentRow,
 } from "../../../../../../../../../utils/build-weekend-history-rows.ts";
-import { MonthHeader } from "../month-header/MonthHeader.tsx";
+import { MonthHeader } from "@amodeo/proclaimer/ui/components/display/month-header/MonthHeader";
 
 interface WeekendAssignmentHistoryProps {
   publisher_id: string;

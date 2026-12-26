@@ -18,6 +18,21 @@ export {
   weekendParticipationTypes,
 } from "./utils/weekend-participation-type-labels.ts";
 export type { WeekendParticipationType } from "./utils/weekend-participation-type-labels.ts";
+export {
+  buildWeekendStatEvents,
+  computeWeekendAssignmentStats,
+  sortWeekendPublishersByStats,
+  weekendSameTypeStatLabelFor,
+  weekendStatLabelFor,
+  weekendStatTypeLabels,
+  weekendStatTypes,
+} from "./utils/weekend-assignments.ts";
+export type {
+  WeekendAssignmentStats,
+  WeekendSortBy,
+  WeekendStatEvent,
+  WeekendStatType,
+} from "./utils/weekend-assignments.ts";
 export { buildWeekendHistoryRows } from "./utils/build-weekend-history-rows.ts";
 export type {
   WeekendAssignmentHistorySections,

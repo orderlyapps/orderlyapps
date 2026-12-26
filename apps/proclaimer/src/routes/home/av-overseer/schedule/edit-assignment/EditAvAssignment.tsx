@@ -1,17 +1,23 @@
 import { IonPage, IonHeader, IonToolbar, IonTitle, IonBackButton, IonButtons } from "@ionic/react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import { AvAssignmentEditor } from "@amodeo/proclaimer/feature/av";
 
 function EditAvAssignmentPage() {
   const { week_id, assignment_id } = useParams<{ week_id: string; assignment_id: string }>();
+  const { pathname } = useLocation();
+  const back_href = pathname.startsWith("/schedules/weekend-meeting")
+    ? `/schedules/weekend-meeting/${week_id}`
+    : pathname.startsWith("/schedules/midweek-meeting")
+      ? `/schedules/midweek-meeting/${week_id}`
+      : `/home/av-overseer/schedule/${week_id}`;
 
   return (
     <IonPage>
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton defaultHref={`/home/av-overseer/schedule/${week_id}`} />
+            <IonBackButton defaultHref={back_href} />
           </IonButtons>
           <IonTitle>{getTheocraticWeekLabel(week_id)}</IonTitle>
         </IonToolbar>

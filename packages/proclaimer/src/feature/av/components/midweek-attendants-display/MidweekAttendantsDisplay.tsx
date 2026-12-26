@@ -10,6 +10,7 @@ export function MidweekAttendantsDisplay({ week_id }: { week_id: string }) {
       title="Attendants"
       assignment_ids={ATTENDANT_IDS}
       meeting_label="Midweek Meeting"
+      edit_path_prefix="/schedules/midweek-meeting"
     />
   );
 }

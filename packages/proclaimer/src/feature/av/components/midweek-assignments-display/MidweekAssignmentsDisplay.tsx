@@ -17,6 +17,7 @@ export function MidweekAssignmentsDisplay({ week_id }: { week_id: string }) {
       title="Audio & Video"
       assignment_ids={AUDIO_VIDEO_IDS}
       meeting_label="Midweek Meeting"
+      edit_path_prefix="/schedules/midweek-meeting"
     />
   );
 }

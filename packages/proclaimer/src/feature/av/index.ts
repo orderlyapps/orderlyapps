@@ -27,22 +27,13 @@ export {
   avParticipationAssignmentIds,
 } from "./utils/av-participation-type-map.ts";
 export { getAvAssignmentRows } from "./utils/get-av-assignment-rows.ts";
-export { sortAvPublishers } from "./utils/sort-av-publishers.ts";
-export { getAvStatLabel } from "./utils/get-av-stat-label.ts";
-export { buildHistoryRows } from "./utils/build-history-rows.ts";
-export type { AssignmentRow } from "./utils/build-history-rows.ts";
-export { computeAvStats } from "./utils/compute-av-stats.ts";
-export type { AvPublisherStats } from "./utils/compute-av-stats.ts";
 export type { AvAssignmentGroup } from "./utils/types.ts";
 
 export { useAvParticipants } from "./hooks/use-av-participants.ts";
 export type { AvParticipant } from "./hooks/use-av-participants.ts";
 export { useAvParticipantPublishers } from "./hooks/use-av-participant-publishers.ts";
 export type { AvParticipantPublisher } from "./hooks/use-av-participant-publishers.ts";
-export { useAvAssignmentData } from "./hooks/use-av-assignment-data.ts";
-export { useAvAssignmentHandlers } from "./hooks/use-av-assignment-handlers.ts";
-export { useAvPublisherParticipationTypes } from "./hooks/use-av-publisher-participation-types.ts";
-export { useAvPublisherStats } from "./hooks/use-av-publisher-stats.ts";
+export { useAvAssignmentEditor } from "./hooks/use-av-assignment-editor.ts";
 export { useAvSelectorSettings } from "./hooks/use-av-selector-settings.ts";
 export type { AvSelectorSettings } from "./hooks/use-av-selector-settings.ts";
 
@@ -51,13 +42,10 @@ export { AddParticipantModal } from "./components/participants/components/add-pa
 export { AvAssignedPublisher } from "./components/av-assignment-editor/components/av-assigned-publisher/AvAssignedPublisher.tsx";
 export { AvAssignmentCard } from "./components/av-schedule/av-assignment-card/AvAssignmentCard.tsx";
 export { AvAssignmentEditor } from "./components/av-assignment-editor/AvAssignmentEditor.tsx";
-export { AvAssignmentHistory } from "./components/av-assignment-editor/components/av-assignment-history/AvAssignmentHistory.tsx";
 export { AvConfirmModal } from "./components/av-assignment-editor/components/av-confirm-modal/AvConfirmModal.tsx";
+export { AvListOptions } from "./components/av-assignment-editor/components/av-list-options/AvListOptions.tsx";
 export { AvParticipantPublishersList } from "./components/participation/components/av-participant-publishers-list/AvParticipantPublishersList.tsx";
 export { AvPublisherList } from "./components/av-assignment-editor/components/av-publisher-list/AvPublisherList.tsx";
-export { AvPublisherListItem } from "./components/av-assignment-editor/components/av-publisher-list-item/AvPublisherListItem.tsx";
-export { AvPublisherSelector } from "./components/av-assignment-editor/components/av-publisher-selector/AvPublisherSelector.tsx";
-export { AvSettingsAccordion } from "./components/av-assignment-editor/components/av-settings-accordion/AvSettingsAccordion.tsx";
 export { AvSchedule } from "./components/av-schedule/AvSchedule.tsx";
 export type { AvScheduleProps } from "./components/av-schedule/AvSchedule.tsx";
 export { ParticipantParticipationModal } from "./components/participants/components/participant-participation-modal/ParticipantParticipationModal.tsx";

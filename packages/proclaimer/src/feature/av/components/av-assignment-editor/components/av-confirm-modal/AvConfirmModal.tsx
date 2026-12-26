@@ -1,52 +1,62 @@
-import { IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } from "@ionic/react";
+import { useIonAlert } from "@ionic/react";
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonNote,
+  IonTitle,
+  IonToolbar,
+} from "@ionic/react";
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
-import { DeleteTextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/delete/DeleteTextButton";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
-import type { AvAssignment, AvAssignmentID } from "../../../../schemas/av-assignment.ts";
-import type { MidweekMeetingAssignment } from "../../../../../midweek-meeting/schemas/midweek-meeting-assignment.ts";
+import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
+import type { AvAssignment } from "../../../../schemas/av-assignment.ts";
+import type { AvParticipation } from "../../../../schemas/av-participation.ts";
 import type { WeekendAssignment } from "@amodeo/proclaimer/feature/weekend";
 import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
-import { useAvParticipantPublishers } from "../../../../hooks/use-av-participant-publishers.ts";
-import {
-  avParticipationTypeLabels,
-  type AvParticipationType,
-} from "../../../../utils/av-participation-type-labels.ts";
-import { AvAssignmentHistory } from "../av-assignment-history/AvAssignmentHistory.tsx";
+import type { AvParticipationType } from "../../../../utils/av-participation-type-labels.ts";
+import { avParticipationTypeLabels } from "../../../../utils/av-participation-type-labels.ts";
+import { avParticipationTypesByPublisher } from "../../../../utils/av-assignments.ts";
+import { WeekendAssignmentHistory } from "@amodeo/proclaimer/feature/weekend";
 
 interface AvConfirmModalProps {
   is_open: boolean;
   publisher: Publisher | undefined;
-  week_id: string;
-  assignment_id: AvAssignmentID;
+  assignment_label: string;
   participation_type: AvParticipationType;
-  all_assignments: AvAssignment[];
-  midweek_assignments: MidweekMeetingAssignment[];
+  participations: AvParticipation[];
+  week_id: string;
+  av_assignments: AvAssignment[];
   weekend_assignments: WeekendAssignment[];
   speaker_assignments: SpeakerAssignment[];
   on_dismiss: () => void;
   on_confirm: () => void;
+  on_remove_participant: (publisher_id: string) => void;
 }
 
 export function AvConfirmModal({
   is_open,
   publisher,
-  week_id,
-  assignment_id,
+  assignment_label,
   participation_type,
-  all_assignments,
-  midweek_assignments,
+  participations,
+  week_id,
+  av_assignments,
   weekend_assignments,
   speaker_assignments,
   on_dismiss,
   on_confirm,
+  on_remove_participant,
 }: AvConfirmModalProps) {
-  const { participantPublishers, removeParticipant } =
-    useAvParticipantPublishers(participation_type);
+  const [present_alert] = useIonAlert();
 
+  const publisher_name = publisher ? getPublisherDisplayName(publisher, "first_last") : undefined;
+  const participation_types = avParticipationTypesByPublisher(participations);
   const is_participant =
-    !!publisher?.id && participantPublishers.some((p) => p.participant_id === publisher.id);
+    !!publisher?.id && (participation_types.get(publisher.id)?.has(participation_type) ?? false);
+  const role_label = avParticipationTypeLabels[participation_type];
 
   function handleConfirm() {
     on_confirm();
@@ -54,18 +64,32 @@ export function AvConfirmModal({
   }
 
   function handleRemove() {
-    if (!publisher?.id) return;
-    removeParticipant(publisher.id);
-    on_dismiss();
+    if (!publisher?.id) {
+      return;
+    }
+    const publisher_id = publisher.id;
+    void present_alert({
+      header: "Remove Participation",
+      message: `Remove ${publisher_name ?? "this publisher"} as a ${role_label} participant?`,
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        {
+          text: "Remove",
+          role: "destructive",
+          handler: () => {
+            on_remove_participant(publisher_id);
+            on_dismiss();
+          },
+        },
+      ],
+    });
   }
 
   return (
     <ResponsiveModal isOpen={is_open} onDidDismiss={on_dismiss}>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>
-            {publisher ? `${publisher.first_name} ${publisher.last_name}` : "Confirm Assignment"}
-          </IonTitle>
+          <IonTitle>{publisher_name ?? "Confirm Assignment"}</IonTitle>
           <IonButtons slot="end">
             <CloseIconButton on_click={on_dismiss} skip_confirmation />
           </IonButtons>
@@ -73,30 +97,29 @@ export function AvConfirmModal({
       </IonHeader>
       <IonContent>
         {publisher?.id && (
-          <AvAssignmentHistory
+          <WeekendAssignmentHistory
             publisher_id={publisher.id}
             week_id={week_id}
-            assignment_id={assignment_id}
-            all_assignments={all_assignments}
-            midweek_assignments={midweek_assignments}
             weekend_assignments={weekend_assignments}
             speaker_assignments={speaker_assignments}
+            av_assignments={av_assignments}
           />
         )}
         <div className="ion-padding">
+          {publisher_name && (
+            <div className="ion-text-center ion-padding-bottom">
+              <IonNote>
+                Assign {publisher_name} to {assignment_label}?
+              </IonNote>
+            </div>
+          )}
           <IonButton expand="block" onClick={handleConfirm}>
             Assign to Schedule
           </IonButton>
-          <Space />
           {is_participant && (
-            <DeleteTextButton
-              label={`Remove ${avParticipationTypeLabels[participation_type]} Participation`}
-              fill="clear"
-              alert_header="Remove Participation"
-              alert_message={`Remove ${publisher?.first_name} ${publisher?.last_name} as a ${avParticipationTypeLabels[participation_type]} participant?`}
-              confirm_text="Remove"
-              on_click={handleRemove}
-            />
+            <IonButton expand="block" fill="clear" color="danger" onClick={handleRemove}>
+              Remove {role_label} Participation
+            </IonButton>
           )}
         </div>
       </IonContent>

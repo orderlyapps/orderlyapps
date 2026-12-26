@@ -527,10 +527,20 @@ function App() {
           component={EditMidweekAssignmentPage}
           exact
         />
+        <Route
+          path="/schedules/midweek-meeting/:week_id/av-assignment/:assignment_id"
+          component={EditAvAssignmentPage}
+          exact
+        />
         <Route path="/schedules/weekend-meeting/:week_id?" component={WeekendMeetingPage} exact />
         <Route
           path="/schedules/weekend-meeting/:week_id/assignment/:assignment_id"
           component={WeekendAssignmentDetailPage}
+          exact
+        />
+        <Route
+          path="/schedules/weekend-meeting/:week_id/av-assignment/:assignment_id"
+          component={EditAvAssignmentPage}
           exact
         />
         <Route

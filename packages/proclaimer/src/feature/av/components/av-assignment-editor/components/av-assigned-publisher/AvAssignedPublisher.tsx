@@ -7,10 +7,16 @@ import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 interface AvAssignedPublisherProps {
   label: string;
   assignee: Publisher | undefined;
+  can_edit: boolean;
   on_delete: () => void;
 }
 
-export function AvAssignedPublisher({ label, assignee, on_delete }: AvAssignedPublisherProps) {
+export function AvAssignedPublisher({
+  label,
+  assignee,
+  can_edit,
+  on_delete,
+}: AvAssignedPublisherProps) {
   if (!assignee) return null;
 
   return (
@@ -19,12 +25,14 @@ export function AvAssignedPublisher({ label, assignee, on_delete }: AvAssignedPu
         label={label}
         value={getPublisherDisplayName(assignee)}
         end_detail={
-          <DeleteIconButton
-            alert_header="Remove Assignment"
-            alert_message="Remove this publisher from the assignment?"
-            confirm_text="Remove"
-            on_click={on_delete}
-          />
+          can_edit ? (
+            <DeleteIconButton
+              alert_header="Remove Assignment"
+              alert_message="Remove this publisher from the assignment?"
+              confirm_text="Remove"
+              on_click={on_delete}
+            />
+          ) : undefined
         }
       />
     </IonList>

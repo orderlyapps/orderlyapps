@@ -144,7 +144,7 @@ function closestWeeksAway(week_ids: string[] | undefined, current_week_id: strin
 export function computeWeekendAssignmentStats(
   events: WeekendStatEvent[],
   current_week_id: string,
-  participation_id: WeekendAssignmentID,
+  participation_id: WeekendStatType,
   stat_types: readonly WeekendStatType[] = weekendStatTypes,
 ): Map<string, WeekendAssignmentStats> {
   const stat_ids = new Set<string>(stat_types);

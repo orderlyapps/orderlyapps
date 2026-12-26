@@ -17,6 +17,7 @@ export function WeekendAssignmentsDisplay({ week_id }: { week_id: string }) {
       title="Audio & Video"
       assignment_ids={AUDIO_VIDEO_IDS}
       meeting_label="Weekend Meeting"
+      edit_path_prefix="/schedules/weekend-meeting"
     />
   );
 }
