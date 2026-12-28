@@ -57,6 +57,7 @@ export { useAudioVideoScheduleData } from "./hooks/use-audio-video-schedule-data
 export type { AvWeekData } from "./hooks/use-audio-video-schedule-data.ts";
 
 export { AvAssignmentList } from "./components/reminders/AvAssignmentList.tsx";
+export { AvAttendantsDisplay } from "./components/av-attendants-display/AvAttendantsDisplay.tsx";
 export { MidweekAssignmentsDisplay } from "./components/midweek-assignments-display/MidweekAssignmentsDisplay.tsx";
 export { MidweekAttendantsDisplay } from "./components/midweek-attendants-display/MidweekAttendantsDisplay.tsx";
 export { WeekendAssignmentsDisplay } from "./components/weekend-assignments-display/WeekendAssignmentsDisplay.tsx";

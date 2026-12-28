@@ -15,6 +15,7 @@ import SchedulePage from "@proclaimer-routes/ministry/schedule/Schedule";
 import SchedulesPage from "@proclaimer-routes/schedules/Schedules";
 import MidweekMeetingPage from "@proclaimer-routes/schedules/midweek-meeting/MidweekMeeting";
 import WeekendMeetingPage from "@proclaimer-routes/schedules/weekend-meeting/WeekendMeeting";
+import AvAttendantsPage from "@proclaimer-routes/schedules/av-attendants/AvAttendants";
 import EventsPage from "@proclaimer-routes/schedules/events/Events";
 import CleaningPage from "@proclaimer-routes/schedules/cleaning/Cleaning";
 import PublishersPage from "@proclaimer-routes/publishers/Publishers";
@@ -553,6 +554,7 @@ function App() {
           component={AddOutgoingSpeakerPage}
           exact
         />
+        <Route path="/schedules/av-attendants/:week_id?" component={AvAttendantsPage} exact />
         <Route path="/schedules/events" component={EventsPage} exact />
         <Route path="/schedules/cleaning" component={CleaningPage} exact />
         {/* PUBLISHERS */}

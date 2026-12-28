@@ -24,12 +24,15 @@ export function AvMeetingSection({
   assignment_ids,
   meeting_label = "Midweek Meeting",
   edit_path_prefix,
+  show_empty = false,
 }: {
   week_id: string;
   title: string;
   assignment_ids: AvAssignmentID[];
   meeting_label?: string;
   edit_path_prefix?: string;
+  /** When true, the section renders even if nobody is assigned yet. */
+  show_empty?: boolean;
 }) {
   const congregation_id = useStoredCongregation()?.id;
   const permissions = usePermissions();
@@ -61,7 +64,7 @@ export function AvMeetingSection({
     [week_id, congregation_id, assignment_ids],
   );
 
-  if (!assignments?.length) return null;
+  if (assignments === undefined || (!show_empty && assignments.length === 0)) return null;
 
   return (
     <>

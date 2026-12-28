@@ -1,7 +1,7 @@
 import type { AvAssignmentID } from "../../schemas/av-assignment.ts";
 import { AvMeetingSection } from "../av-meeting-section/AvMeetingSection.tsx";
 
-const AUDIO_VIDEO_IDS: AvAssignmentID[] = [
+export const MIDWEEK_AUDIO_VIDEO_IDS: AvAssignmentID[] = [
   "audio_midweek",
   "video_midweek",
   "platform_midweek",
@@ -15,7 +15,7 @@ export function MidweekAssignmentsDisplay({ week_id }: { week_id: string }) {
     <AvMeetingSection
       week_id={week_id}
       title="Audio & Video"
-      assignment_ids={AUDIO_VIDEO_IDS}
+      assignment_ids={MIDWEEK_AUDIO_VIDEO_IDS}
       meeting_label="Midweek Meeting"
       edit_path_prefix="/schedules/midweek-meeting"
     />
