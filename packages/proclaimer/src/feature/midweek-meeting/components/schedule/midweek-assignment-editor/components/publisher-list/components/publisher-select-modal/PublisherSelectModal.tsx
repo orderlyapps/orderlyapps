@@ -1,7 +1,16 @@
-import { IonButton, IonButtons, IonContent, IonHeader, IonTitle, IonToolbar } from "@ionic/react";
+import {
+  IonButton,
+  IonButtons,
+  IonContent,
+  IonHeader,
+  IonNote,
+  IonTitle,
+  IonToolbar,
+  useIonAlert,
+} from "@ionic/react";
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
-import { DeleteTextButton } from "@amodeo/proclaimer/ui/components/inputs/button/text/delete/DeleteTextButton";
+import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 import type { MidweekMeetingAssignment } from "../../../../../../../schemas/midweek-meeting-assignment.ts";
 import { useMidweekMeetingParticipantPublishers } from "../../../../../../../hooks/use-midweek-meeting-participant-publishers.ts";
@@ -33,6 +42,10 @@ export function PublisherSelectModal({
 }: PublisherSelectModalProps) {
   const { participantPublishers, removeParticipant } =
     useMidweekMeetingParticipantPublishers(participation_type);
+  const [present_alert] = useIonAlert();
+
+  const publisher_name = publisher ? getPublisherDisplayName(publisher, "first_last") : undefined;
+  const role_label = midweekMeetingParticipationTypeLabels[participation_type];
 
   const is_participant =
     !!publisher?.id && participantPublishers.some((p) => p.participant_id === publisher.id);
@@ -44,17 +57,29 @@ export function PublisherSelectModal({
 
   function handleRemove() {
     if (!publisher?.id) return;
-    removeParticipant(publisher.id);
-    on_dismiss();
+    const publisher_id = publisher.id;
+    void present_alert({
+      header: "Remove Participation",
+      message: `Remove ${publisher_name ?? "this publisher"} as a ${role_label} participant?`,
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        {
+          text: "Remove",
+          role: "destructive",
+          handler: () => {
+            removeParticipant(publisher_id);
+            on_dismiss();
+          },
+        },
+      ],
+    });
   }
 
   return (
     <ResponsiveModal isOpen={is_open} onDidDismiss={on_dismiss}>
       <IonHeader>
         <IonToolbar>
-          <IonTitle>
-            {publisher ? `${publisher.first_name} ${publisher.last_name}` : "Confirm Assignment"}
-          </IonTitle>
+          <IonTitle>{publisher_name ?? "Confirm Assignment"}</IonTitle>
           <IonButtons slot="end">
             <CloseIconButton on_click={on_dismiss} skip_confirmation />
           </IonButtons>
@@ -70,19 +95,21 @@ export function PublisherSelectModal({
           />
         )}
         <div className="ion-padding">
+          {publisher_name && (
+            <div className="ion-text-center ion-padding-bottom">
+              <IonNote>
+                Assign {publisher_name} to {role_label}?
+              </IonNote>
+            </div>
+          )}
           <IonButton expand="block" onClick={handleConfirm}>
             Assign to Schedule
           </IonButton>
           <Space />
           {is_participant && (
-            <DeleteTextButton
-              label={`Remove ${midweekMeetingParticipationTypeLabels[participation_type]} Participation`}
-              fill="clear"
-              alert_header="Remove Participation"
-              alert_message={`Remove ${publisher?.first_name} ${publisher?.last_name} as a ${midweekMeetingParticipationTypeLabels[participation_type]} participant?`}
-              confirm_text="Remove"
-              on_click={handleRemove}
-            />
+            <IonButton expand="block" fill="clear" color="danger" onClick={handleRemove}>
+              Remove {role_label} Participation
+            </IonButton>
           )}
         </div>
       </IonContent>

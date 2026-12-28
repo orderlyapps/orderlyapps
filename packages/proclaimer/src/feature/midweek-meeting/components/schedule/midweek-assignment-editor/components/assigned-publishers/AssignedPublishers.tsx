@@ -1,15 +1,8 @@
-import { MultiColumnList } from "@amodeo/proclaimer/ui/components/display/multi-column-list/MultiColumnList";
-import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
-import { DeleteIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/delete/DeleteIconButton";
+import { IonButton, IonIcon, IonItem, IonLabel, IonList, useIonAlert } from "@ionic/react";
+import { trashOutline } from "ionicons/icons";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
-
-interface AssignmentItem {
-  id: string;
-  label: string;
-  value: string;
-  on_delete: () => void;
-}
 
 interface AssignedPublishersProps {
   assignee: Publisher | undefined;
@@ -28,47 +21,75 @@ export function AssignedPublishers({
   assistantAssignee,
   onDeleteAssistant,
 }: AssignedPublishersProps) {
-  const items: AssignmentItem[] = [
-    ...(assignee
-      ? [
-          {
-            id: "assignee",
-            label: assigneeLabel,
-            value: getPublisherDisplayName(assignee),
-            on_delete: onDeleteAssignee,
-          },
-        ]
-      : []),
-    ...(assistantId && assistantAssignee
-      ? [
-          {
-            id: "assistant",
-            label: assistantId === "cbs_reader" ? "Reader" : "Assistant",
-            value: getPublisherDisplayName(assistantAssignee),
-            on_delete: onDeleteAssistant,
-          },
-        ]
-      : []),
-  ];
+  const permissions = usePermissions();
+  const [present_alert] = useIonAlert();
+  const can_edit =
+    permissions.has_midweek_meeting_overseer ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
+
+  const assistant_label = assistantId === "cbs_reader" ? "Reader" : "Assistant";
+  const show_assistant = !!assistantId && !!assistantAssignee;
+
+  if (!assignee && !show_assistant) return null;
+
+  function confirm_remove(label: string, name: string, action: () => void) {
+    void present_alert({
+      header: "Remove Assignment",
+      message: `Remove ${name} as ${label.toLowerCase()}?`,
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        { text: "Remove", role: "destructive", handler: action },
+      ],
+    });
+  }
 
   return (
-    <MultiColumnList
-      items={items}
-      get_id={(item) => item.id}
-      render_item={(item) => (
-        <LabelValueItem
-          label={item.label}
-          value={item.value}
-          end_detail={
-            <DeleteIconButton
-              alert_header="Remove Assignment"
-              alert_message="Remove this publisher from the assignment?"
-              confirm_text="Remove"
-              on_click={item.on_delete}
-            />
-          }
-        />
+    <IonList inset>
+      {assignee && (
+        <IonItem lines={show_assistant ? "inset" : "none"}>
+          <IonLabel>
+            <div style={{ fontSize: 12, color: "var(--ion-color-medium)" }}>{assigneeLabel}</div>
+            <div style={{ fontSize: 16 }}>{getPublisherDisplayName(assignee)}</div>
+          </IonLabel>
+          {can_edit && (
+            <IonButton
+              fill="clear"
+              slot="end"
+              aria-label={`Remove ${assigneeLabel}`}
+              onClick={() =>
+                confirm_remove(assigneeLabel, getPublisherDisplayName(assignee), onDeleteAssignee)
+              }
+            >
+              <IonIcon icon={trashOutline} color="danger" />
+            </IonButton>
+          )}
+        </IonItem>
       )}
-    />
+      {show_assistant && assistantAssignee && (
+        <IonItem lines="none">
+          <IonLabel>
+            <div style={{ fontSize: 12, color: "var(--ion-color-medium)" }}>{assistant_label}</div>
+            <div style={{ fontSize: 16 }}>{getPublisherDisplayName(assistantAssignee)}</div>
+          </IonLabel>
+          {can_edit && (
+            <IonButton
+              fill="clear"
+              slot="end"
+              aria-label={`Remove ${assistant_label}`}
+              onClick={() =>
+                confirm_remove(
+                  assistant_label,
+                  getPublisherDisplayName(assistantAssignee),
+                  onDeleteAssistant,
+                )
+              }
+            >
+              <IonIcon icon={trashOutline} color="danger" />
+            </IonButton>
+          )}
+        </IonItem>
+      )}
+    </IonList>
   );
 }
