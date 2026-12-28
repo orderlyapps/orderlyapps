@@ -157,6 +157,7 @@ export function useCleaningSchedules() {
     months: month_groups,
     group_options,
     is_loading,
+    congregation_id,
     can_edit:
       permissions.has_cleaning || permissions.is_super_admin || permissions.has_congregation_admin,
     on_major_change: handle_major_change,
