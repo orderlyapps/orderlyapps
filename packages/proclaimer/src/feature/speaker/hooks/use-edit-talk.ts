@@ -220,6 +220,13 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
     await tx.isPersisted.promise;
   }
 
+  async function rename_congregation(congregation_id: string, name: string) {
+    const tx = congregationCollection.update(congregation_id, (draft) => {
+      draft.name = name;
+    });
+    await tx.isPersisted.promise;
+  }
+
   async function save() {
     if (!can_save || !own_congregation_id || is_saving) return;
     set_is_saving(true);
@@ -286,6 +293,7 @@ export function useEditTalk({ week_id }: UseEditTalkProps) {
     handleSelectOutline,
     add_speaker,
     rename_speaker,
+    rename_congregation,
     save,
     remove,
   };

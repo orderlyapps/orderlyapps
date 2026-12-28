@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  IonButton,
   IonButtons,
   IonContent,
   IonHeader,
@@ -12,7 +13,7 @@ import {
   IonToolbar,
   useIonAlert,
 } from "@ionic/react";
-import { addOutline, checkmark } from "ionicons/icons";
+import { addOutline, checkmark, pencilOutline } from "ionicons/icons";
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
 import { congregationCollection } from "@amodeo/proclaimer/feature/congregation";
@@ -28,6 +29,8 @@ interface CongregationSelectProps {
   label: string;
   disabled?: boolean;
   on_select: (congregation_id: string) => void;
+  /** When set, a rename button appears next to placeholder congregations owned by `owner_id`. */
+  on_rename_congregation?: (congregation_id: string, name: string) => Promise<void>;
 }
 
 export function CongregationSelect({
@@ -38,6 +41,7 @@ export function CongregationSelect({
   label,
   disabled = false,
   on_select,
+  on_rename_congregation,
 }: CongregationSelectProps) {
   const [is_open, set_is_open] = useState(false);
   const [query, set_query] = useState("");
@@ -88,6 +92,46 @@ export function CongregationSelect({
     }
   }
 
+  const can_rename_congregation =
+    !!selected?.id &&
+    !!on_rename_congregation &&
+    !disabled &&
+    !!owner_id &&
+    selected.congregation_id === owner_id;
+
+  function handle_rename_click() {
+    if (!selected?.id || !on_rename_congregation) return;
+    const congregation_id = selected.id;
+    const current_name = selected.name;
+    void presentAlert({
+      header: "Rename Congregation",
+      inputs: [
+        {
+          name: "name",
+          type: "text",
+          placeholder: "Congregation name",
+          value: current_name,
+        },
+      ],
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        {
+          text: "Save",
+          handler: (data) => {
+            const name = (data?.name ?? "").trim();
+            if (!name || name === current_name) return false;
+            void on_rename_congregation(congregation_id, name).catch(() => {
+              void presentAlert({
+                header: "Couldn't rename congregation",
+                message: "Please try again.",
+              });
+            });
+          },
+        },
+      ],
+    });
+  }
+
   function handle_add_click() {
     void presentAlert({
       header: "Add Congregation",
@@ -120,16 +164,37 @@ export function CongregationSelect({
         <div
           slot="end"
           style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
             fontSize: 14,
             color: selected ? "var(--ion-text-color)" : "var(--ion-color-medium)",
             textAlign: "right",
             maxWidth: "60%",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
           }}
         >
-          {selected?.name ?? "Select…"}
+          <span
+            style={{
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {selected?.name ?? "Select…"}
+          </span>
+          {can_rename_congregation ? (
+            <IonButton
+              size="small"
+              fill="clear"
+              aria-label="Rename congregation"
+              onClick={(event) => {
+                event.stopPropagation();
+                handle_rename_click();
+              }}
+            >
+              <IonIcon icon={pencilOutline} slot="icon-only" />
+            </IonButton>
+          ) : null}
         </div>
       </IonItem>
       <ResponsiveModal isOpen={is_open} onDidDismiss={handle_dismiss}>

@@ -36,6 +36,7 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
     handleSelectOutline,
     add_speaker,
     rename_speaker,
+    rename_congregation,
     save,
     remove,
   } = useEditTalk({ week_id });
@@ -93,6 +94,7 @@ export function EditTalkContent({ week_id }: EditTalkContentProps) {
           label="Congregation"
           disabled={controls_disabled}
           on_select={handleSelectCongregation}
+          on_rename_congregation={rename_congregation}
         />
         <PublisherSelectModal
           publishers={speakers}

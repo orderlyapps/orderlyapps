@@ -40,6 +40,7 @@ export function AddOutgoingSpeakerContent({
     handleSelectSpeaker,
     handleSelectOutline,
     rename_speaker,
+    rename_congregation,
     save,
     remove,
   } = useAddOutgoingSpeaker({ week_id, host_congregation_id });
@@ -97,6 +98,7 @@ export function AddOutgoingSpeakerContent({
           label="Host Congregation"
           disabled={controls_disabled}
           on_select={handleSelectHost}
+          on_rename_congregation={rename_congregation}
         />
         <PublisherSelectModal
           publishers={speakers}

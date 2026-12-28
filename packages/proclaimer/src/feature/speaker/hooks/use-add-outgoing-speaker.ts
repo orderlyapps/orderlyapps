@@ -203,6 +203,13 @@ export function useAddOutgoingSpeaker({
     await tx.isPersisted.promise;
   }
 
+  async function rename_congregation(congregation_id: string, name: string) {
+    const tx = congregationCollection.update(congregation_id, (draft) => {
+      draft.name = name;
+    });
+    await tx.isPersisted.promise;
+  }
+
   async function save() {
     if (!can_save || !selected_host_congregation_id || !selected_speaker_id || is_saving) {
       return;
@@ -310,6 +317,7 @@ export function useAddOutgoingSpeaker({
     handleSelectSpeaker,
     handleSelectOutline,
     rename_speaker,
+    rename_congregation,
     save,
     remove,
   };
