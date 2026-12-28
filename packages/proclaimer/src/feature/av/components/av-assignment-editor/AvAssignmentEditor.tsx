@@ -1,18 +1,34 @@
 import { useMemo } from "react";
-import { IonButton, IonContent, IonHeader, IonList, IonNote } from "@ionic/react";
-import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
+import {
+  IonButton,
+  IonContent,
+  IonHeader,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonNote,
+  useIonAlert,
+} from "@ionic/react";
+import { trashOutline } from "ionicons/icons";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { Spinner } from "@amodeo/proclaimer/ui/components/display/spinner/Spinner";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
-import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
+import { getPublisherDisplayName, type Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { computeWeekendAssignmentStats } from "@amodeo/proclaimer/feature/weekend";
 import { useAvAssignmentEditor } from "../../hooks/use-av-assignment-editor.ts";
 import { useAvSelectorSettings } from "../../hooks/use-av-selector-settings.ts";
 import { avParticipationTypesByPublisher } from "../../utils/av-assignments.ts";
-import { AvAssignedPublisher } from "./components/av-assigned-publisher/AvAssignedPublisher.tsx";
 import { AvListOptions } from "./components/av-list-options/AvListOptions.tsx";
 import { AvPublisherList } from "./components/av-publisher-list/AvPublisherList.tsx";
 import type { AvAssignmentID } from "../../schemas/av-assignment.ts";
+
+const SECTION_COLOR_VARS: Record<string, string> = {
+  medium: "var(--ion-color-medium)",
+  jw_slate: "var(--ion-color-jw_slate, var(--ion-color-medium))",
+  jw_brown: "var(--ion-color-jw_brown, var(--ion-color-medium))",
+  jw_red: "var(--ion-color-jw_red, var(--ion-color-medium))",
+};
 
 interface AvAssignmentEditorProps {
   week_id: string;
@@ -21,6 +37,7 @@ interface AvAssignmentEditorProps {
 
 export function AvAssignmentEditor({ week_id, assignment_id }: AvAssignmentEditorProps) {
   const permissions = usePermissions();
+  const [present_alert] = useIonAlert();
   const can_edit =
     permissions.has_av_overseer || permissions.has_congregation_admin || permissions.is_super_admin;
 
@@ -63,6 +80,19 @@ export function AvAssignmentEditor({ week_id, assignment_id }: AvAssignmentEdito
 
   const assignment_label = `${item.title}${item.subtitle ? ` (${item.subtitle})` : ""}`;
 
+  function confirm_remove() {
+    if (!assignee) return;
+    const name = getPublisherDisplayName(assignee);
+    void present_alert({
+      header: "Remove Assignment",
+      message: `Remove ${name} as ${item.title}?`,
+      buttons: [
+        { text: "Cancel", role: "cancel" },
+        { text: "Remove", role: "destructive", handler: () => remove_assignee() },
+      ],
+    });
+  }
+
   function handleSelect(publisher: Publisher) {
     if (publisher.id) {
       select_assignee(publisher.id);
@@ -97,15 +127,53 @@ export function AvAssignmentEditor({ week_id, assignment_id }: AvAssignmentEdito
   return (
     <>
       <IonHeader>
-        <IonList>
-          <LabelValueItem label="Assignment" value={item.title} value_2={item.subtitle} />
+        <IonList inset>
+          <IonItem lines="none">
+            <IonLabel>
+              <div
+                style={{
+                  fontSize: 17,
+                  fontWeight: 700,
+                  color: SECTION_COLOR_VARS[item.color] ?? SECTION_COLOR_VARS.medium,
+                }}
+              >
+                {item.title}
+              </div>
+              {item.subtitle && (
+                <div
+                  style={{
+                    paddingTop: 3,
+                    fontSize: 14,
+                    color: "var(--ion-color-medium)",
+                    whiteSpace: "normal",
+                  }}
+                >
+                  {item.subtitle}
+                </div>
+              )}
+            </IonLabel>
+          </IonItem>
         </IonList>
-        <AvAssignedPublisher
-          label="Assigned"
-          assignee={assignee}
-          can_edit={can_edit}
-          on_delete={remove_assignee}
-        />
+        {assignee && (
+          <IonList inset>
+            <IonItem lines="none">
+              <IonLabel>
+                <div style={{ fontSize: 12, color: "var(--ion-color-medium)" }}>Assigned to</div>
+                <div style={{ fontSize: 16 }}>{getPublisherDisplayName(assignee)}</div>
+              </IonLabel>
+              {can_edit && (
+                <IonButton
+                  fill="clear"
+                  slot="end"
+                  aria-label={`Remove ${item.title}`}
+                  onClick={confirm_remove}
+                >
+                  <IonIcon icon={trashOutline} color="danger" />
+                </IonButton>
+              )}
+            </IonItem>
+          </IonList>
+        )}
       </IonHeader>
       <IonContent className="content-wide remove-top-padding remove-bottom-padding">
         <Space />

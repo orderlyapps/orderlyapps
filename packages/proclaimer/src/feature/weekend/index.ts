@@ -51,7 +51,6 @@ export { ScheduleHeader } from "./components/schedule/schedule-header/ScheduleHe
 export { ScheduleContent } from "./components/schedule/schedule-content/ScheduleContent.tsx";
 export { WeekendAssignmentDetailHeader } from "./components/schedule/assignment-detail-header/WeekendAssignmentDetailHeader.tsx";
 export { WeekendAssignmentDetailContent } from "./components/schedule/assignment-detail-content/WeekendAssignmentDetailContent.tsx";
-export { WeekendAssignedPublisher } from "./components/schedule/assignment-detail-content/components/weekend-assigned-publisher/WeekendAssignedPublisher.tsx";
 export { WeekendPublisherList } from "./components/schedule/assignment-detail-content/components/weekend-publisher-list/WeekendPublisherList.tsx";
 export { WeekendConfirmModal } from "./components/schedule/assignment-detail-content/components/weekend-publisher-list/components/weekend-confirm-modal/WeekendConfirmModal.tsx";
 export { WeekendAssignmentHistory } from "./components/schedule/assignment-detail-content/components/weekend-publisher-list/components/weekend-confirm-modal/components/weekend-assignment-history/WeekendAssignmentHistory.tsx";

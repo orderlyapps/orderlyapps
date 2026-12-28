@@ -1,9 +1,15 @@
 import { useState } from "react";
-import { IonAccordion, IonAccordionGroup, IonIcon, IonItem, IonLabel, IonList } from "@ionic/react";
+import {
+  IonAccordion,
+  IonAccordionGroup,
+  IonIcon,
+  IonItem,
+  IonLabel,
+  IonList,
+  IonSelect,
+  IonSelectOption,
+} from "@ionic/react";
 import { addOutline } from "ionicons/icons";
-import { AlertMultiSelect } from "@amodeo/proclaimer/ui/components/inputs/alert-multi-select/AlertMultiSelect";
-import { Select } from "@amodeo/proclaimer/ui/components/inputs/select/Select";
-import { Heading } from "@amodeo/proclaimer/ui/components/display/text/heading/Heading";
 import { localStorageKeyWithVariant } from "@amodeo/proclaimer/util/localStorageKeys";
 import { useAccordionState } from "@amodeo/proclaimer/util/hooks/use-accordion-state";
 import { AddAvParticipantModal } from "../../../participation/components/add-av-participant-modal/AddAvParticipantModal.tsx";
@@ -22,6 +28,11 @@ const sortOptions: { label: string; value: WeekendSortBy }[] = [
   { label: "This", value: "same_type" },
   { label: "Any", value: "any" },
 ];
+
+const statTypeOptions = weekendStatTypes.map((type) => ({
+  label: weekendStatTypeLabels[type],
+  value: type,
+}));
 
 interface AvListOptionsProps {
   participation_type: AvParticipationType;
@@ -46,44 +57,68 @@ export function AvListOptions({
   );
   const [add_modal_open, set_add_modal_open] = useState(false);
 
-  const statTypeOptions = weekendStatTypes.map((type) => ({
-    label: weekendStatTypeLabels[type],
-    value: type,
-  }));
-
   return (
     <>
-      <IonAccordionGroup value={value} onIonChange={onIonChange}>
-        <IonAccordion value="settings">
-          <IonItem slot="header">
-            <IonLabel>
-              <Heading>List Options</Heading>
-            </IonLabel>
-          </IonItem>
-          <div slot="content" className="ion-padding-bottom">
-            <Select
-              label="Sort By"
-              value={sort_by}
-              options={sortOptions}
-              on_change={(value) => on_sort_by_change(value as WeekendSortBy)}
-            />
-            <AlertMultiSelect
-              label="Any Stat Calculated From"
-              options={statTypeOptions}
-              selected={stat_types}
-              on_change={(selected) => on_stat_types_change(selected)}
-            />
-            {can_edit && (
-              <IonList className="ion-margin" inset>
-                <IonItem button detail={false} onClick={() => set_add_modal_open(true)}>
-                  <IonIcon icon={addOutline} slot="start" color="primary" />
-                  <IonLabel color="primary">Add Participant</IonLabel>
+      <IonList inset>
+        <IonAccordionGroup value={value} onIonChange={onIonChange}>
+          <IonAccordion value="settings">
+            <IonItem slot="header" lines="none">
+              <IonLabel style={{ fontWeight: 700 }}>List Options</IonLabel>
+            </IonItem>
+            <div slot="content" className="ion-padding-bottom">
+              <IonList>
+                <IonItem>
+                  <IonSelect
+                    label="Sort By"
+                    labelPlacement="stacked"
+                    interface="popover"
+                    value={sort_by}
+                    onIonChange={(event) => on_sort_by_change(event.detail.value as WeekendSortBy)}
+                  >
+                    {sortOptions.map((option) => (
+                      <IonSelectOption key={option.value} value={option.value}>
+                        {option.label}
+                      </IonSelectOption>
+                    ))}
+                  </IonSelect>
                 </IonItem>
+                <IonItem>
+                  <IonSelect
+                    label="Any Stat Calculated From:"
+                    labelPlacement="stacked"
+                    interface="popover"
+                    multiple
+                    value={stat_types}
+                    onIonChange={(event) => {
+                      const value = event.detail.value as WeekendStatType[] | undefined;
+                      if (Array.isArray(value)) {
+                        on_stat_types_change(value);
+                      }
+                    }}
+                  >
+                    {statTypeOptions.map((type) => (
+                      <IonSelectOption key={type.value} value={type.value}>
+                        {type.label}
+                      </IonSelectOption>
+                    ))}
+                  </IonSelect>
+                </IonItem>
+                {can_edit && (
+                  <IonItem
+                    button
+                    detail={false}
+                    lines="none"
+                    onClick={() => set_add_modal_open(true)}
+                  >
+                    <IonIcon icon={addOutline} slot="start" color="primary" />
+                    <IonLabel color="primary">Add Participant</IonLabel>
+                  </IonItem>
+                )}
               </IonList>
-            )}
-          </div>
-        </IonAccordion>
-      </IonAccordionGroup>
+            </div>
+          </IonAccordion>
+        </IonAccordionGroup>
+      </IonList>
       <AddAvParticipantModal
         participation_id={participation_type}
         modal_title={`${avParticipationTypeLabels[participation_type]} Participant`}

@@ -10,6 +10,7 @@ export interface AvAssignmentItemInfo {
   id: string;
   title: string;
   subtitle?: string;
+  color: string;
 }
 
 const avAssignmentIdSet = new Set<string>(avAssignmentIDs);
@@ -18,7 +19,7 @@ const avParticipationTypeSet = new Set<string>(avParticipationTypes);
 
 export function avAssignmentItemInfo(assignment_id: string): AvAssignmentItemInfo {
   if (!avAssignmentIdSet.has(assignment_id)) {
-    return { id: assignment_id, title: assignment_id.replace(/_/g, " ") };
+    return { id: assignment_id, title: assignment_id.replace(/_/g, " "), color: "medium" };
   }
   const id = assignment_id as AvAssignmentID;
   const microphone_match = id.match(/^microphone_(\d)_/);
@@ -28,7 +29,7 @@ export function avAssignmentItemInfo(assignment_id: string): AvAssignmentItemInf
   const section =
     id.includes("entrance") || id.includes("auditorium") ? "Attendants" : "Audio & Video";
   const meeting = id.includes("midweek") ? "Midweek" : "Weekend";
-  return { id, title, subtitle: `${meeting} ${section}` };
+  return { id, title, subtitle: `${meeting} ${section}`, color: "medium" };
 }
 
 /** participant_id → the AV participation types that publisher is eligible for. */

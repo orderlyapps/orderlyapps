@@ -249,14 +249,25 @@ export interface WeekendAssignmentItemInfo {
   id: string;
   title: string;
   subtitle?: string;
+  color: string;
 }
 
 export function weekendAssignmentItemInfo(assignment_id: string): WeekendAssignmentItemInfo {
   if (assignment_id === "chairman") {
-    return { id: assignment_id, title: "Chairman", subtitle: "Weekend Meeting" };
+    return {
+      id: assignment_id,
+      title: "Chairman",
+      subtitle: "Weekend Meeting",
+      color: "medium",
+    };
   }
   if (assignment_id === "reader") {
-    return { id: assignment_id, title: "Watchtower Reader", subtitle: "Weekend Meeting" };
+    return {
+      id: assignment_id,
+      title: "Watchtower Reader",
+      subtitle: "Weekend Meeting",
+      color: "medium",
+    };
   }
-  return { id: assignment_id, title: assignment_id.replace(/_/g, " ") };
+  return { id: assignment_id, title: assignment_id.replace(/_/g, " "), color: "medium" };
 }

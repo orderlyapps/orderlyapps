@@ -39,7 +39,6 @@ export type { AvSelectorSettings } from "./hooks/use-av-selector-settings.ts";
 
 export { AddAvParticipantModal } from "./components/participation/components/add-av-participant-modal/AddAvParticipantModal.tsx";
 export { AddParticipantModal } from "./components/participants/components/add-participant-modal/AddParticipantModal.tsx";
-export { AvAssignedPublisher } from "./components/av-assignment-editor/components/av-assigned-publisher/AvAssignedPublisher.tsx";
 export { AvAssignmentCard } from "./components/av-schedule/av-assignment-card/AvAssignmentCard.tsx";
 export { AvAssignmentEditor } from "./components/av-assignment-editor/AvAssignmentEditor.tsx";
 export { AvConfirmModal } from "./components/av-assignment-editor/components/av-confirm-modal/AvConfirmModal.tsx";
