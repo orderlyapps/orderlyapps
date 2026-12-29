@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { IonToolbar, IonTitle, IonButtons, IonBackButton } from "@ionic/react";
+import { checkmarkOutline } from "ionicons/icons";
 import { MapIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/map/MapIconButton";
 import { SettingsIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/settings/SettingsIconButton";
 import { ReturnVisitIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/return-visit/ReturnVisitIconButton";
+import { EditIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/edit/EditIconButton";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
+import { useMapEditMode } from "../shared/hooks/useMapEditModeContext";
 import { MapModal } from "./components/map-modal/MapModal";
 import { SettingsModal } from "./components/settings-modal/SettingsModal";
 import { ReturnVisitListModal } from "./components/return-visit-list-modal/ReturnVisitListModal";
@@ -19,6 +23,11 @@ export function DoorToDoorHeader() {
   const selectedMapName = useSelectedMapName();
   const return_visits = useAllReturnVisits();
   const has_return_visits = return_visits !== null && return_visits.length > 0;
+  const { editing, setEditing } = useMapEditMode();
+  const { has_service_overseer, has_congregation_admin, is_super_admin, has_territory_servant } =
+    usePermissions();
+  const can_edit_map =
+    has_service_overseer || has_congregation_admin || is_super_admin || has_territory_servant;
 
   function handleReturnVisitSelect(rv: ReturnVisit) {
     if (rv.coordinates && Array.isArray(rv.coordinates) && rv.coordinates.length === 2) {
@@ -33,6 +42,13 @@ export function DoorToDoorHeader() {
       </IonButtons>
       <IonTitle>{selectedMapName ?? "Door To Door"}</IonTitle>
       <IonButtons slot="end">
+        {can_edit_map && (
+          <EditIconButton
+            color={editing ? "primary" : undefined}
+            icon={editing ? checkmarkOutline : undefined}
+            on_click={() => setEditing(!editing)}
+          />
+        )}
         {has_return_visits && (
           <ReturnVisitIconButton on_click={() => set_show_return_visits(true)} />
         )}

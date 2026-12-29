@@ -8,6 +8,7 @@ interface EditIconButtonProps {
   size?: "small" | "default" | "large";
   disabled?: boolean;
   slot?: string;
+  icon?: typeof create;
   on_click: () => void;
 }
 
@@ -17,6 +18,7 @@ export function EditIconButton({
   size = "default",
   disabled = false,
   slot,
+  icon = create,
   on_click,
 }: EditIconButtonProps) {
   return (
@@ -28,7 +30,7 @@ export function EditIconButton({
       slot={slot}
       onClick={on_click}
     >
-      <IonIcon slot="icon-only" icon={create} />
+      <IonIcon slot="icon-only" icon={icon} />
     </IonButton>
   );
 }

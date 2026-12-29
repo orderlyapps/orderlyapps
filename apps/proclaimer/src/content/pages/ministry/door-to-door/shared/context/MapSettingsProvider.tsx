@@ -5,6 +5,7 @@ import { MapStyleProvider } from "./MapStyleContext";
 import { QuickLinksProvider } from "./QuickLinksContext";
 import { NotAtHomeStaleDaysProvider } from "./NotAtHomeStaleDaysContext";
 import { NotAtHomeVisibilityProvider } from "./NotAtHomeVisibilityContext";
+import { MapEditModeProvider } from "./MapEditModeContext";
 
 export function MapSettingsProvider({ children }: { children: ReactNode }) {
   return (
@@ -13,7 +14,9 @@ export function MapSettingsProvider({ children }: { children: ReactNode }) {
         <MapStyleProvider>
           <QuickLinksProvider>
             <NotAtHomeStaleDaysProvider>
-              <NotAtHomeVisibilityProvider>{children}</NotAtHomeVisibilityProvider>
+              <NotAtHomeVisibilityProvider>
+                <MapEditModeProvider>{children}</MapEditModeProvider>
+              </NotAtHomeVisibilityProvider>
             </NotAtHomeStaleDaysProvider>
           </QuickLinksProvider>
         </MapStyleProvider>

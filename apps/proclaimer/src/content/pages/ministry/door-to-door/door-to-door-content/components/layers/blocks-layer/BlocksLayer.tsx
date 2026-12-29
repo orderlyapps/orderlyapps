@@ -31,7 +31,7 @@ export function BlocksLayer() {
             beforeId={beforeId}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
-              "line-color": blue,
+              "line-color": ["coalesce", ["get", "color"], blue],
               "line-width": 2,
               "line-opacity": [
                 "interpolate",
@@ -83,7 +83,7 @@ export function BlocksLayer() {
             beforeId={beforeId}
             layout={{ "line-cap": "round", "line-join": "round" }}
             paint={{
-              "line-color": blue,
+              "line-color": ["coalesce", ["get", "color"], blue],
               "line-width": 2,
               "line-opacity": [
                 "interpolate",

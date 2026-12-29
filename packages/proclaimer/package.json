@@ -138,6 +138,8 @@
     "react-dom": "catalog:",
     "react-map-gl": "catalog:",
     "rxdb": "catalog:",
+    "terra-draw": "catalog:",
+    "terra-draw-mapbox-gl-adapter": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

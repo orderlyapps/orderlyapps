@@ -53,7 +53,7 @@ function MapMenu({
 }: Props) {
   const menu_ref = useRef<HTMLIonMenuElement>(null);
   const [show_add_flow, set_show_add_flow] = useState(false);
-  const blocks = selectedMap?.type === "map" ? selectedMap.blocks : null;
+  const blocks = (selectedMap?.type === "map" ? selectedMap.blocks : null) ?? null;
   const can_add = selectedMap?.type === "map";
   const is_map = selectedMap?.type === "map";
 

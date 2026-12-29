@@ -12,13 +12,13 @@ import { useSelectedMap } from "@proclaimer-content/pages/ministry/door-to-door/
 type PolygonBlockFeature = {
   type: "Feature";
   geometry: { type: "Polygon"; coordinates: number[][][] };
-  properties: { id: string; name: string; block_type: "block" };
+  properties: { id: string; name: string; block_type: "block"; color: string | null };
 };
 
 type LineBlockFeature = {
   type: "Feature";
   geometry: { type: "LineString"; coordinates: number[][] };
-  properties: { id: string; name: string; block_type: "face" };
+  properties: { id: string; name: string; block_type: "face" | "walkway"; color: string | null };
 };
 
 type LineEndpointFeature = {
@@ -69,7 +69,7 @@ export function useSelectedMapBlocks(): {
   const lineEndpointFeatures: LineEndpointFeature[] = [];
 
   for (const block of selectedMap.blocks) {
-    if (block.type === "face") {
+    if (block.type === "face" || block.type === "walkway") {
       const coordinates = blockToLineStringCoords(block.coordinates);
       if (!coordinates) continue;
 
@@ -80,6 +80,7 @@ export function useSelectedMapBlocks(): {
           id: block.id,
           name: block.name,
           block_type: block.type,
+          color: block.color ?? null,
         },
       });
 
@@ -108,6 +109,7 @@ export function useSelectedMapBlocks(): {
       id: block.id,
       name: block.name,
       block_type: block.type,
+      color: block.color ?? null,
     };
     polygonFeatures.push({
       type: "Feature" as const,

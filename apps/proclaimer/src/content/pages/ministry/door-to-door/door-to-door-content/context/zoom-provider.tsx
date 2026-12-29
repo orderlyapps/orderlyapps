@@ -8,7 +8,7 @@ interface MapZoomProviderProps {
   children: ReactNode;
 }
 
-type MapWithBoundary = MapRow & { boundary: Exclude<MapRow["boundary"], null> };
+type MapWithBoundary = MapRow & { boundary: Exclude<MapRow["boundary"], null | undefined> };
 
 export function MapZoomProvider({ children }: MapZoomProviderProps) {
   const zoomToRef = useRef<ZoomToFn | null>(null);
