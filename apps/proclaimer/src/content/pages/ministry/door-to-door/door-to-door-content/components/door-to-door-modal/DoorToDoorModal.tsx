@@ -94,6 +94,7 @@ export function DoorToDoorModal({ isOpen, onDidDismiss, onSave }: DoorToDoorModa
           suburbId={selectedSuburb?.id}
           suburb={selectedSuburb}
           onSelect={handleStreetSelect}
+          onSuburbSelect={handleSuburbSelect}
         />
 
         <TextInput

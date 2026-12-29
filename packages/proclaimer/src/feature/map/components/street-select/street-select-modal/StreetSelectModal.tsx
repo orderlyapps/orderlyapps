@@ -27,6 +27,7 @@ type StreetSelectModalProps = {
   onSelect: (street: Street) => void;
   suburbId?: string;
   suburb?: Suburb;
+  onSuburbSelect: (suburb: Suburb) => void;
 };
 
 export function StreetSelectModal({
@@ -35,6 +36,7 @@ export function StreetSelectModal({
   onSelect,
   suburbId,
   suburb,
+  onSuburbSelect,
 }: StreetSelectModalProps) {
   const [showAddStreet, setShowAddStreet] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -122,6 +124,7 @@ export function StreetSelectModal({
         onDidDismiss={() => setShowAddStreet(false)}
         onAdded={handleAdded}
         suburb={suburb}
+        onSuburbSelect={onSuburbSelect}
       />
     </ResponsiveModal>
   );

@@ -187,6 +187,7 @@ export function AddressAddModal({
             suburbId={suburb?.id}
             suburb={suburb}
             onSelect={handle_street_select}
+            onSuburbSelect={handle_suburb_select}
           />
           <TextInput
             label="House Number"

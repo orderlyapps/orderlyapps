@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   IonHeader,
   IonToolbar,
@@ -14,10 +14,11 @@ import {
   IonToast,
   IonIcon,
 } from "@ionic/react";
-import { addOutline } from "ionicons/icons";
+import { addOutline, swapHorizontalOutline } from "ionicons/icons";
+import { useLiveQuery } from "@tanstack/react-db";
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
-import { streetCollection } from "@amodeo/proclaimer/feature/territory";
+import { streetCollection, suburbCollection } from "@amodeo/proclaimer/feature/territory";
 import { searchStreets } from "@amodeo/proclaimer/ui/vendor/mapbox/search-streets";
 import { getStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import type { MapboxGeocodingFeature } from "@amodeo/proclaimer/ui/vendor/mapbox/types";
@@ -29,40 +30,81 @@ type AddStreetModalProps = {
   onDidDismiss: () => void;
   onAdded: (street: Street) => void;
   suburb: Suburb | undefined;
+  onSuburbSelect: (suburb: Suburb) => void;
 };
 
-export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStreetModalProps) {
+export function AddStreetModal({
+  isOpen,
+  onDidDismiss,
+  onAdded,
+  suburb,
+  onSuburbSelect,
+}: AddStreetModalProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MapboxGeocodingFeature[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [selectedStreet, setSelectedStreet] = useState<MapboxGeocodingFeature | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [suburbOverride, setSuburbOverride] = useState<Suburb | null>(null);
+  const searchSeq = useRef(0);
 
-  async function handleSearch(query: string) {
-    setSearchQuery(query);
-    if (!query.trim()) {
+  const { data: suburbs } = useLiveQuery((q) => q.from({ suburb: suburbCollection }));
+
+  const activeSuburb = suburbOverride ?? suburb;
+
+  useEffect(() => {
+    setSuburbOverride(null);
+  }, [suburb?.id]);
+
+  const suburbByName = new Map(
+    (suburbs ?? []).map((s) => [s.name.trim().toLowerCase(), s] as const),
+  );
+
+  function normalizeName(name: string | undefined): string {
+    return name?.trim().toLowerCase() ?? "";
+  }
+
+  function findSuburbFor(feature: MapboxGeocodingFeature): Suburb | undefined {
+    const placeName = feature.properties.context.place?.name;
+    if (!placeName) return undefined;
+    return suburbByName.get(normalizeName(placeName));
+  }
+
+  async function runSearch(query: string, forSuburb: Suburb | undefined) {
+    const seq = ++searchSeq.current;
+    if (!query.trim() || !forSuburb?.bbox || forSuburb.bbox.length < 4) {
       setSearchResults([]);
-      return;
-    }
-    if (!suburb?.bbox || suburb.bbox.length < 4) {
-      setSearchResults([]);
+      setIsSearching(false);
       return;
     }
     setIsSearching(true);
     try {
-      const bbox = suburb.bbox as [number, number, number, number];
+      const bbox = forSuburb.bbox as [number, number, number, number];
       const results = await searchStreets(query, bbox);
-      setSearchResults(results);
+      if (seq === searchSeq.current) setSearchResults(results);
     } catch (error) {
       console.error("Error searching streets:", error);
-      setSearchResults([]);
+      if (seq === searchSeq.current) setSearchResults([]);
     } finally {
-      setIsSearching(false);
+      if (seq === searchSeq.current) setIsSearching(false);
     }
   }
 
+  function handleSearch(query: string) {
+    setSearchQuery(query);
+    void runSearch(query, activeSuburb);
+  }
+
+  function handleSuggestionSelect(suggestedSuburb: Suburb) {
+    setSuburbOverride(suggestedSuburb);
+    onSuburbSelect(suggestedSuburb);
+    setSelectedStreet(null);
+    setSearchResults([]);
+    void runSearch(searchQuery, suggestedSuburb);
+  }
+
   async function handleConfirm() {
-    if (!selectedStreet || !suburb?.id) return;
+    if (!selectedStreet || !activeSuburb?.id) return;
     const congregationId = getStoredCongregation()?.id;
     if (!congregationId) {
       setErrorMessage("No congregation selected");
@@ -73,7 +115,7 @@ export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStr
       const newStreet: Street = {
         id: crypto.randomUUID(),
         congregation_id: congregationId,
-        suburb_id: suburb.id,
+        suburb_id: activeSuburb.id,
         name: selectedStreet.properties.name,
         coordinates: Array.from(selectedStreet.geometry.coordinates),
       };
@@ -94,19 +136,27 @@ export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStr
   }
 
   function handleClose() {
+    searchSeq.current++;
     setSearchQuery("");
     setSearchResults([]);
     setIsSearching(false);
     setSelectedStreet(null);
+    setSuburbOverride(null);
     onDidDismiss();
   }
 
-  const matchedResults = suburb
-    ? searchResults.filter((s) => s.properties.context.place?.name === suburb.name)
+  const activeSuburbName = normalizeName(activeSuburb?.name);
+  const matchedResults = activeSuburb
+    ? searchResults.filter(
+        (s) => normalizeName(s.properties.context.place?.name) === activeSuburbName,
+      )
     : [];
-  const unmatchedResults = suburb
-    ? searchResults.filter((s) => s.properties.context.place?.name !== suburb.name)
+  const unmatchedResults = activeSuburb
+    ? searchResults.filter(
+        (s) => normalizeName(s.properties.context.place?.name) !== activeSuburbName,
+      )
     : [];
+  const hasSelectableSuggestion = unmatchedResults.some((s) => !!findSuburbFor(s));
 
   return (
     <ResponsiveModal isOpen={isOpen} onDidDismiss={handleClose}>
@@ -127,17 +177,17 @@ export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStr
         </IonToolbar>
       </IonHeader>
       <IonContent>
-        {!suburb && (
+        {!activeSuburb && (
           <div className="ion-padding ion-text-center">
             <IonLabel color="medium">Please select a suburb first</IonLabel>
           </div>
         )}
-        {suburb && isSearching && (
+        {activeSuburb && isSearching && (
           <div className="ion-padding ion-text-center">
             <IonSpinner />
           </div>
         )}
-        {suburb && !isSearching && matchedResults.length > 0 && (
+        {activeSuburb && !isSearching && matchedResults.length > 0 && (
           <IonList>
             {matchedResults.map((street) => (
               <IonItem
@@ -152,32 +202,48 @@ export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStr
             ))}
           </IonList>
         )}
-        {suburb && !isSearching && unmatchedResults.length > 0 && (
+        {activeSuburb && !isSearching && unmatchedResults.length > 0 && (
           <IonList>
             <IonItem lines="none">
               <IonLabel color="medium">If you are looking for...</IonLabel>
             </IonItem>
-            {unmatchedResults.map((street) => (
-              <IonItem key={street.id} lines="none">
-                <IonLabel>
-                  <strong>{street.properties.name}</strong>,{" "}
-                  <strong>{street.properties.context.place?.name}</strong>
-                </IonLabel>
-              </IonItem>
-            ))}
+            {unmatchedResults.map((street) => {
+              const suggestedSuburb = findSuburbFor(street);
+              return (
+                <IonItem
+                  key={street.id}
+                  lines="none"
+                  button={!!suggestedSuburb}
+                  detail={false}
+                  onClick={
+                    suggestedSuburb ? () => handleSuggestionSelect(suggestedSuburb) : undefined
+                  }
+                >
+                  <IonLabel color={suggestedSuburb ? "primary" : undefined}>
+                    <strong>{street.properties.name}</strong>,{" "}
+                    <strong>{street.properties.context.place?.name}</strong>
+                  </IonLabel>
+                  {suggestedSuburb && (
+                    <IonIcon icon={swapHorizontalOutline} slot="end" color="primary" />
+                  )}
+                </IonItem>
+              );
+            })}
             <IonItem lines="none">
               <IonLabel color="medium" slot="end">
-                ...try selecting another suburb
+                {hasSelectableSuggestion
+                  ? "...tap a suggestion to switch suburb"
+                  : "...try selecting another suburb"}
               </IonLabel>
             </IonItem>
           </IonList>
         )}
-        {suburb && !isSearching && searchQuery && searchResults.length === 0 && (
+        {activeSuburb && !isSearching && searchQuery && searchResults.length === 0 && (
           <div className="ion-padding ion-text-center">
             <IonLabel color="medium">No matches found</IonLabel>
           </div>
         )}
-        {suburb && !searchQuery && (
+        {activeSuburb && !searchQuery && (
           <div className="ion-padding ion-text-center">
             <IonLabel color="medium">Search for a street to add</IonLabel>
           </div>
@@ -187,8 +253,8 @@ export function AddStreetModal({ isOpen, onDidDismiss, onAdded, suburb }: AddStr
         isOpen={!!selectedStreet}
         header="Add New Street"
         message={
-          selectedStreet && suburb
-            ? `Add "${selectedStreet.properties.name}" to ${suburb.name}?`
+          selectedStreet && activeSuburb
+            ? `Add "${selectedStreet.properties.name}" to ${activeSuburb.name}?`
             : ""
         }
         buttons={[

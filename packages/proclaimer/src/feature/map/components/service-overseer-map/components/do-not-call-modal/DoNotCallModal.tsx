@@ -70,6 +70,7 @@ export function DoNotCallModal({ isOpen, onDidDismiss, onSave }: Props) {
           suburbId={selectedSuburb?.id}
           suburb={selectedSuburb}
           onSelect={handleStreetSelect}
+          onSuburbSelect={handleSuburbSelect}
         />
         <TextInput
           label="House Number"

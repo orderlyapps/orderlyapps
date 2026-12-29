@@ -12,6 +12,7 @@ interface StreetSelectProps {
   suburbId?: string;
   suburb?: Suburb;
   onSelect: (street: Street) => void;
+  onSuburbSelect: (suburb: Suburb) => void;
 }
 
 export function StreetSelect({
@@ -22,6 +23,7 @@ export function StreetSelect({
   suburbId,
   suburb,
   onSelect,
+  onSuburbSelect,
 }: StreetSelectProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -54,6 +56,7 @@ export function StreetSelect({
         onSelect={handleSelect}
         suburbId={suburbId}
         suburb={suburb}
+        onSuburbSelect={onSuburbSelect}
       />
     </>
   );
