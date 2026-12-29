@@ -102,8 +102,7 @@ export function useCleaningSchedules() {
   const today = new Date();
   const current_year = today.getFullYear();
   const start = startOfWeek(today, { weekStartsOn: 1 });
-  const latest_week = [...major_map.keys(), ...minor_map.keys()].sort().pop();
-  const end = getCleaningScheduleEnd(today, latest_week);
+  const end = getCleaningScheduleEnd(today);
   const weeks: CleaningWeek[] = [];
 
   const event_rows = (events as EventRow[] | undefined) ?? [];
