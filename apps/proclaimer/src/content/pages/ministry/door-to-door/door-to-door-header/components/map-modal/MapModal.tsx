@@ -10,7 +10,7 @@ import {
   IonButton,
   IonIcon,
 } from "@ionic/react";
-import { filterOutline } from "ionicons/icons";
+import { filterOutline, addOutline } from "ionicons/icons";
 import { CloseIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/close/CloseIconButton";
 import { ResponsiveModal } from "@amodeo/proclaimer/ui/components/display/responsive-modal/ResponsiveModal";
 import { MapList } from "./components/MapList";
@@ -21,6 +21,7 @@ import { MapFilterModal } from "./components/map-filter-modal/MapFilterModal";
 import { useRecentMaps } from "./hooks/useRecentMaps";
 import { normalizeMapSearchText } from "./utils/mapSearch";
 import { useMinistryMapPresets } from "./hooks/useMinistryMapPresets";
+import { isValidBoundary } from "@amodeo/proclaimer/feature/map";
 import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 import { Heading } from "@amodeo/proclaimer/ui/components/display/text/heading/Heading";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
@@ -31,9 +32,19 @@ interface MapModalProps {
   is_open: boolean;
   on_dismiss: () => void;
   onMapSelect?: (map: MapWithBoundary) => void;
+  onSelectMap?: (map: MapRow) => void;
+  onAddMap?: () => void;
+  editing?: boolean;
 }
 
-export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
+export function MapModal({
+  is_open,
+  on_dismiss,
+  onMapSelect,
+  onSelectMap,
+  onAddMap,
+  editing = false,
+}: MapModalProps) {
   const { recentMaps, addToRecentMaps } = useRecentMaps();
   const presets_api = useMinistryMapPresets();
   const [preview_url, set_preview_url] = useState<string | null>(null);
@@ -41,10 +52,16 @@ export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
   const [show_filters, set_show_filters] = useState(false);
   const has_active_filters = presets_api.has_active_filters;
 
-  function handleMapSelect(map: MapWithBoundary) {
+  function handleMapSelect(map: MapRow) {
     // Persist the selected map to recent maps
-    addToRecentMaps(map);
-    onMapSelect?.(map);
+    if (map.id) {
+      addToRecentMaps(map);
+    }
+    if (isValidBoundary(map.boundary)) {
+      onMapSelect?.(map as MapWithBoundary);
+    } else {
+      onSelectMap?.(map);
+    }
     on_dismiss();
   }
 
@@ -55,6 +72,11 @@ export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
           <IonToolbar>
             <IonTitle>Maps</IonTitle>
             <IonButtons slot="end">
+              {editing && onAddMap ? (
+                <IonButton fill="clear" onClick={onAddMap} aria-label="Add map">
+                  <IonIcon slot="icon-only" icon={addOutline} />
+                </IonButton>
+              ) : null}
               <IonButton
                 fill="clear"
                 color={has_active_filters ? "primary" : "medium"}
@@ -77,7 +99,11 @@ export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
         <IonContent>
           {normalizeMapSearchText(search_query) === "" && (
             <>
-              <MyMapsList onMapSelect={handleMapSelect} onPreviewImage={set_preview_url} />
+              <MyMapsList
+                onMapSelect={handleMapSelect}
+                onPreviewImage={set_preview_url}
+                include_all_maps={editing}
+              />
 
               <Space />
 
@@ -85,6 +111,7 @@ export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
                 recentMapIds={recentMaps.map((m) => m.id)}
                 onMapSelect={handleMapSelect}
                 onPreviewImage={set_preview_url}
+                include_all_maps={editing}
               />
 
               <Space />
@@ -100,6 +127,7 @@ export function MapModal({ is_open, on_dismiss, onMapSelect }: MapModalProps) {
             search_query={search_query}
             filter={presets_api.active_preset.filter}
             sort_order={presets_api.active_preset.sort_order}
+            include_all_maps={editing}
           />
         </IonContent>
       </ResponsiveModal>

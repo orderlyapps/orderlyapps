@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IonFab, IonFabButton, IonIcon, useIonAlert } from "@ionic/react";
-import { add, createOutline, mapOutline } from "ionicons/icons";
+import { add, createOutline } from "ionicons/icons";
 import { MapView } from "@amodeo/proclaimer/ui/vendor/mapbox/MapView";
 import { mapboxToken } from "@amodeo/proclaimer/ui/vendor/mapbox/mapbox-token";
 import { NotAtHomeSource } from "./components/not-at-home-source/NotAtHomeSource";
@@ -27,12 +27,8 @@ import {
   MapEditDetailsModal,
   MapEditLayer,
   MapExportModal,
-  MapsListModal,
   MasterMapLayer as EditMasterMapLayer,
   MapsLayer as EditMapsLayer,
-  mapRowKey,
-  recordRecentMapSelection,
-  useMapPolygons,
   useMasterMap,
   useSettings,
   type MapEditCreateFeatureRequest,
@@ -49,7 +45,6 @@ import { ReturnVisitSource } from "./components/layers/return-visit-source/Retur
 import type { ReturnVisit } from "./components/layers/return-visit-source/types";
 import { ReturnVisitModal } from "./components/return-visit-modal/ReturnVisitModal";
 import { ReturnVisitUnitModal } from "./components/layers/return-visit-source/components/return-visit-unit-modal/ReturnVisitUnitModal";
-import { useRecentMaps } from "../door-to-door-header/components/map-modal/hooks/useRecentMaps";
 
 type ShareLocation = {
   lat: number;
@@ -66,7 +61,6 @@ export function DoorToDoorContent() {
   const [selectedReturnVisitGroupKey, setSelectedReturnVisitGroupKey] = useState<string | null>(
     null,
   );
-  const [mapsOpen, setMapsOpen] = useState(false);
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [createFeature, setCreateFeature] = useState<MapEditCreateFeatureRequest | null>(null);
@@ -84,14 +78,12 @@ export function DoorToDoorContent() {
   const { zoomToRef } = useMapZoom();
   const { styleId } = useMapStyle();
   const { fabVisible } = useQuickLinks();
-  const { editing } = useMapEditMode();
+  const { editing, registerAddMapHandler } = useMapEditMode();
   const { selectedMapId, selectMap } = useSelectedMap();
   const congregation = useStoredCongregation();
   const congregationId = congregation?.id ?? "";
-  const { maps: mapRows } = useMapPolygons(congregationId);
   const { bounds: masterBounds } = useMasterMap(congregationId);
-  const { settings: mapEditorSettings, updateSettings: updateMapEditorSettings } = useSettings();
-  const { recentMaps } = useRecentMaps();
+  const { settings: mapEditorSettings } = useSettings();
   const { has_service_overseer, has_congregation_admin, is_super_admin, has_territory_servant } =
     usePermissions();
   const can_edit_map =
@@ -100,12 +92,20 @@ export function DoorToDoorContent() {
 
   useEffect(() => {
     if (!editing) {
-      setMapsOpen(false);
       setEditDetailsOpen(false);
       setExportOpen(false);
       setCreateFeature(null);
     }
   }, [editing]);
+
+  useEffect(() => {
+    registerAddMapHandler(() => {
+      if (!createFeature) {
+        startNewMapCreation();
+      }
+    });
+    return () => registerAddMapHandler(null);
+  });
 
   const showSaveFailed = (message: string) => {
     void presentAlert({ header: "Save Failed", message, buttons: ["OK"] });
@@ -134,7 +134,6 @@ export function DoorToDoorContent() {
             if (!name) {
               return false;
             }
-            setMapsOpen(false);
             setEditDetailsOpen(false);
             const mapId = crypto.randomUUID();
             pendingCreatedMapRef.current = mapId;
@@ -150,34 +149,13 @@ export function DoorToDoorContent() {
     });
   };
 
-  const handleSelectMapKey = (key: string) => {
-    pendingCreatedMapRef.current = null;
-    setMapsOpen(false);
-    const row = mapRows.find((entry) => mapRowKey(entry) === key);
-    if (row?.id) {
-      selectMap(row.id);
-    }
-    setSelectedMapFitKey((current) => current + 1);
-    if (congregationId) {
-      void updateMapEditorSettings({
-        recentSelectedMaps: recordRecentMapSelection(
-          mapEditorSettings.recentSelectedMaps,
-          congregationId,
-          key,
-          selectedMapId,
-        ),
-      }).catch((error: unknown) => {
-        console.warn("Failed to persist recent map selection", error);
-      });
-    }
-  };
-
-  const selectCreatedMap = (key: string) => {
-    if (pendingCreatedMapRef.current !== key) {
+  const selectCreatedMap = (mapId: string) => {
+    if (pendingCreatedMapRef.current !== mapId) {
       return;
     }
     pendingCreatedMapRef.current = null;
-    handleSelectMapKey(key);
+    selectMap(mapId);
+    setSelectedMapFitKey((current) => current + 1);
   };
 
   const noopSelect = () => {};
@@ -248,21 +226,14 @@ export function DoorToDoorContent() {
       )}
 
       {editing && !createFeature && (
-        <>
-          <IonFab vertical="bottom" horizontal="start" slot="fixed">
-            <IonFabButton onClick={() => setMapsOpen(true)} aria-label="Select map">
-              <IonIcon icon={mapOutline} />
-            </IonFabButton>
-          </IonFab>
-          <IonFab vertical="bottom" horizontal="end" slot="fixed">
-            <IonFabButton
-              onClick={() => setEditDetailsOpen(true)}
-              aria-label="Edit selected map details"
-            >
-              <IonIcon icon={createOutline} />
-            </IonFabButton>
-          </IonFab>
-        </>
+        <IonFab vertical="bottom" horizontal="end" slot="fixed">
+          <IonFabButton
+            onClick={() => setEditDetailsOpen(true)}
+            aria-label="Edit selected map details"
+          >
+            <IonIcon icon={createOutline} />
+          </IonFabButton>
+        </IonFab>
       )}
 
       {fabVisible && !editing && <QuickLinksFab />}
@@ -330,20 +301,6 @@ export function DoorToDoorContent() {
 
       {editing ? (
         <>
-          <MapsListModal
-            isOpen={mapsOpen}
-            onDidDismiss={() => setMapsOpen(false)}
-            congregationId={congregationId}
-            selectedMap={selectedMapId}
-            recentMapKeys={recentMaps.map((map) => map.id)}
-            recentMapCount={mapEditorSettings.recentMapCount}
-            onSelect={handleSelectMapKey}
-            onAddMap={
-              congregationId.length > 0 && can_edit_map && !createFeature
-                ? startNewMapCreation
-                : undefined
-            }
-          />
           <MapEditDetailsModal
             isOpen={editDetailsOpen}
             onDidDismiss={() => setEditDetailsOpen(false)}

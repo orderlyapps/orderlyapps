@@ -1,8 +1,6 @@
 import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 import { localStorageKeys } from "@amodeo/proclaimer/util/localStorageKeys";
 
-type MapWithBoundary = MapRow & { boundary: number[][] };
-
 const MAX_RECENT_MAPS = 5;
 
 interface RecentMap {
@@ -24,7 +22,7 @@ export function getRecentMaps(): RecentMap[] {
   }
 }
 
-export function addRecentMap(map: MapWithBoundary): void {
+export function addRecentMap(map: MapRow): void {
   try {
     const recentMaps = getRecentMaps();
 

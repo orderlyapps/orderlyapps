@@ -9,7 +9,6 @@ import { QuickLinksSetting } from "./components/QuickLinksSetting";
 import { ReturnVisitDataManagement } from "./components/return-visit-data-management/ReturnVisitDataManagement";
 import { DoNotCallPdfExport } from "./components/do-not-call-pdf-export/DoNotCallPdfExport";
 import { MapEditColorSchemeSetting } from "./components/MapEditColorSchemeSetting";
-import { RecentMapCountSetting } from "./components/RecentMapCountSetting";
 
 interface SettingsModalProps {
   is_open: boolean;
@@ -34,7 +33,6 @@ export function SettingsModal({ is_open, on_dismiss }: SettingsModalProps) {
         <NotAtHomeVisibilitySetting />
         <QuickLinksSetting />
         <MapEditColorSchemeSetting />
-        <RecentMapCountSetting />
         <DoNotCallPdfExport />
         <ReturnVisitDataManagement />
       </IonContent>

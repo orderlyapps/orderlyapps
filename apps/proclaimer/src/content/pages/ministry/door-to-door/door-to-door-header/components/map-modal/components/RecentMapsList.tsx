@@ -8,17 +8,23 @@ import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 
 interface RecentMapsListProps {
   recentMapIds: string[];
-  onMapSelect: (map: MapRow & { boundary: number[][] }) => void;
+  onMapSelect: (map: MapRow) => void;
   onPreviewImage: (url: string) => void;
+  include_all_maps?: boolean;
 }
 
-export function RecentMapsList({ recentMapIds, onMapSelect, onPreviewImage }: RecentMapsListProps) {
-  const allMaps = useMapsList();
+export function RecentMapsList({
+  recentMapIds,
+  onMapSelect,
+  onPreviewImage,
+  include_all_maps = false,
+}: RecentMapsListProps) {
+  const allMaps = useMapsList(include_all_maps);
 
   // Filter maps to only include recent ones, maintaining the order from recentMapIds
   const recentMaps = recentMapIds
     .map((id) => allMaps.find((map) => map.id === id))
-    .filter(Boolean) as (MapRow & { boundary: number[][] })[];
+    .filter(Boolean) as MapRow[];
   const { value, onIonChange } = useAccordionState(
     localStorageKeys.recentMapsAccordion,
     "recent-maps",

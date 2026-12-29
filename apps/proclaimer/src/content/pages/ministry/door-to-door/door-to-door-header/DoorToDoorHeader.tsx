@@ -7,6 +7,7 @@ import { ReturnVisitIconButton } from "@amodeo/proclaimer/ui/components/inputs/b
 import { EditIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/edit/EditIconButton";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { useMapEditMode } from "../shared/hooks/useMapEditModeContext";
+import { useSelectedMap } from "../shared/hooks/useSelectedMapContext";
 import { MapModal } from "./components/map-modal/MapModal";
 import { SettingsModal } from "./components/settings-modal/SettingsModal";
 import { ReturnVisitListModal } from "./components/return-visit-list-modal/ReturnVisitListModal";
@@ -23,7 +24,8 @@ export function DoorToDoorHeader() {
   const selectedMapName = useSelectedMapName();
   const return_visits = useAllReturnVisits();
   const has_return_visits = return_visits !== null && return_visits.length > 0;
-  const { editing, setEditing } = useMapEditMode();
+  const { editing, setEditing, requestAddMap } = useMapEditMode();
+  const { selectMap } = useSelectedMap();
   const { has_service_overseer, has_congregation_admin, is_super_admin, has_territory_servant } =
     usePermissions();
   const can_edit_map =
@@ -55,7 +57,25 @@ export function DoorToDoorHeader() {
         <MapIconButton on_click={() => set_show_map(true)} />
         <SettingsIconButton on_click={() => set_show_settings(true)} />
       </IonButtons>
-      <MapModal is_open={show_map} on_dismiss={() => set_show_map(false)} onMapSelect={zoomToMap} />
+      <MapModal
+        is_open={show_map}
+        on_dismiss={() => set_show_map(false)}
+        onMapSelect={zoomToMap}
+        onSelectMap={(map) => {
+          if (map.id) {
+            selectMap(map.id);
+          }
+        }}
+        onAddMap={
+          can_edit_map
+            ? () => {
+                set_show_map(false);
+                requestAddMap();
+              }
+            : undefined
+        }
+        editing={editing}
+      />
       <SettingsModal is_open={show_settings} on_dismiss={() => set_show_settings(false)} />
       <ReturnVisitListModal
         is_open={show_return_visits}

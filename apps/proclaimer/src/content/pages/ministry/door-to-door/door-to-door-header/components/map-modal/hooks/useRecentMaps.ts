@@ -3,12 +3,10 @@ import { getRecentMaps, addRecentMap } from "../utils/recentMapsStorage";
 import { localStorageKeys } from "@amodeo/proclaimer/util/localStorageKeys";
 import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 
-type MapWithBoundary = MapRow & { boundary: number[][] };
-
 export function useRecentMaps() {
   const [recentMaps, setRecentMaps] = useState(() => getRecentMaps());
 
-  const addToRecentMaps = useCallback((map: MapWithBoundary) => {
+  const addToRecentMaps = useCallback((map: MapRow) => {
     addRecentMap(map);
     setRecentMaps(getRecentMaps());
   }, []);

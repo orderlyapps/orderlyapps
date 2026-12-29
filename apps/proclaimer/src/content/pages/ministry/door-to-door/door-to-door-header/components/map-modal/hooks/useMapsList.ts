@@ -4,15 +4,16 @@ import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 import { isValidBoundary } from "@amodeo/proclaimer/feature/map";
 
-export function useMapsList(): (MapRow & { boundary: number[][] })[] {
+export function useMapsList(include_all_maps = false): MapRow[] {
   const { data } = useLiveQuery((q) => q.from({ m: mapCollection }));
   const congregation = useStoredCongregation();
   const congregation_id = congregation?.id;
 
   return ((data ?? []) as MapRow[])
     .filter(
-      (row): row is MapRow & { boundary: number[][] } =>
-        row.congregation_id === congregation_id && isValidBoundary(row.boundary),
+      (row) =>
+        row.congregation_id === congregation_id &&
+        (include_all_maps || isValidBoundary(row.boundary)),
     )
     .sort((a, b) => a.name.localeCompare(b.name));
 }

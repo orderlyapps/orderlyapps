@@ -10,14 +10,13 @@ import type { MapTagAssignmentRow } from "@amodeo/proclaimer/feature/territory";
 import type { MinistryMapFilters, MinistryMapSortOrder } from "../hooks/types";
 import { normalizeMapSearchText } from "../utils/mapSearch";
 
-type MapWithBoundary = MapRow & { boundary: number[][] };
-
 interface MapListProps {
-  onMapSelect: (map: MapWithBoundary) => void;
+  onMapSelect: (map: MapRow) => void;
   onPreviewImage: (url: string) => void;
   search_query: string;
   filter: MinistryMapFilters;
   sort_order: MinistryMapSortOrder;
+  include_all_maps?: boolean;
 }
 
 export function MapList({
@@ -26,8 +25,9 @@ export function MapList({
   search_query,
   filter,
   sort_order,
+  include_all_maps = false,
 }: MapListProps) {
-  const maps = useMapsList();
+  const maps = useMapsList(include_all_maps);
   const { data: logs_data } = useLiveQuery((q) => q.from({ l: mapLogCollection }));
   const { data: assignments_data } = useLiveQuery((q) => q.from({ a: mapTagAssignmentCollection }));
 

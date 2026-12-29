@@ -12,14 +12,19 @@ import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 import type { MapLogRow } from "@amodeo/proclaimer/feature/territory";
 
 interface MyMapsListProps {
-  onMapSelect: (map: MapRow & { boundary: number[][] }) => void;
+  onMapSelect: (map: MapRow) => void;
   onPreviewImage: (url: string) => void;
+  include_all_maps?: boolean;
 }
 
-export function MyMapsList({ onMapSelect, onPreviewImage }: MyMapsListProps) {
+export function MyMapsList({
+  onMapSelect,
+  onPreviewImage,
+  include_all_maps = false,
+}: MyMapsListProps) {
   const session = useAuthSession();
   const auth_user_id = session?.user?.id;
-  const allMaps = useMapsList();
+  const allMaps = useMapsList(include_all_maps);
   const { data: logs_data } = useLiveQuery((q) => q.from({ l: mapLogCollection }));
   const { data: publishers_data } = useLiveQuery((q) => q.from({ p: publisherCollection }));
 

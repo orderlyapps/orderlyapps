@@ -3,11 +3,9 @@ import { imageOutline } from "ionicons/icons";
 import { LabelValueItem } from "@amodeo/proclaimer/ui/components/display/data/label-value/LabelValueItem";
 import type { MapRow } from "@amodeo/proclaimer/feature/territory";
 
-type MapWithBoundary = MapRow & { boundary: number[][] };
-
 interface MapListItemProps {
-  map: MapWithBoundary;
-  onMapSelect: (map: MapWithBoundary) => void;
+  map: MapRow;
+  onMapSelect: (map: MapRow) => void;
   onPreviewImage: (url: string) => void;
 }
 
