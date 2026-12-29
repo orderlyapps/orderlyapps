@@ -17,6 +17,8 @@ export { EventItem } from "./components/event-item/EventItem.tsx";
 export { EventListRow } from "./components/event-list-row/EventListRow.tsx";
 export { EventMonthGroup } from "./components/event-month-group/EventMonthGroup.tsx";
 export { EventsList } from "./components/events-list/EventsList.tsx";
+export { EventsPdf } from "./components/events-pdf/EventsPdf.tsx";
+export { EventsPdfDownloadButton } from "./components/events-pdf-download-button/EventsPdfDownloadButton.tsx";
 export { HomeEvents } from "./components/home-events/HomeEvents.tsx";
 export {
   groupUpcomingEvents,

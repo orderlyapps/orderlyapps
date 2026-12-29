@@ -8,7 +8,7 @@ import {
   IonButtons,
 } from "@ionic/react";
 import { useHistory } from "react-router-dom";
-import { EventsList } from "@amodeo/proclaimer/feature/event";
+import { EventsList, EventsPdfDownloadButton } from "@amodeo/proclaimer/feature/event";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { AddIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/add/AddIconButton";
 
@@ -29,11 +29,10 @@ function HomeEventsPage() {
             <IonBackButton defaultHref="/home" />
           </IonButtons>
           <IonTitle>Events</IonTitle>
-          {can_edit && (
-            <IonButtons slot="end">
-              <AddIconButton on_click={() => history.push("/home/events/edit")} />
-            </IonButtons>
-          )}
+          <IonButtons slot="end">
+            <EventsPdfDownloadButton />
+            {can_edit && <AddIconButton on_click={() => history.push("/home/events/edit")} />}
+          </IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent fullscreen>
