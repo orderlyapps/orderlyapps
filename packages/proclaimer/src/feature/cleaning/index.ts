@@ -20,5 +20,6 @@ export type { CleaningEntry, WeekGroup, MonthGroup } from "./utils/groupCleaning
 export { CleaningScheduleHeader } from "./components/cleaning-schedule-header/CleaningScheduleHeader.tsx";
 export { CleaningScheduleContent } from "./components/cleaning-schedule-content/CleaningScheduleContent.tsx";
 export { CleaningSchedulePdfDocument } from "./components/cleaning-schedule-content/components/cleaning-schedule-pdf/CleaningSchedulePdfDocument.tsx";
+export { CleaningSchedulePdfButton } from "./components/cleaning-schedule-pdf-button/CleaningSchedulePdfButton.tsx";
 export { useCleaningScheduleData } from "./hooks/use-cleaning-schedule-data.ts";
 export type { CleaningWeekData } from "./hooks/use-cleaning-schedule-data.ts";

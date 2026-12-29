@@ -6,15 +6,11 @@ import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { BimonthlyPicker } from "./components/bimonthly-picker/BimonthlyPicker.tsx";
 import { CleaningSchedulePdfDocument } from "./components/cleaning-schedule-pdf/CleaningSchedulePdfDocument.tsx";
 import { useCleaningScheduleData } from "../../hooks/use-cleaning-schedule-data.ts";
+import type { MonthRange } from "../../utils/month-range.ts";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 
-type BimonthlyRange = {
-  readonly firstMonday: string;
-  readonly lastMonday: string;
-};
-
 export function CleaningScheduleContent() {
-  const [selected_range, set_selected_range] = useState<BimonthlyRange | null>(null);
+  const [selected_range, set_selected_range] = useState<MonthRange | null>(null);
   const [is_generating, set_is_generating] = useState(false);
   const [error_message, set_error_message] = useState<string | null>(null);
 
