@@ -10,7 +10,7 @@ import {
 } from "@ionic/react";
 import { Redirect, useRouteMatch } from "react-router-dom";
 import { startOfWeek, format } from "date-fns";
-import { AvAttendantsDisplay } from "@amodeo/proclaimer/feature/av";
+import { AvAttendantsDisplay, AvPdfExportButton } from "@amodeo/proclaimer/feature/av";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 
 function AvAttendantsPage() {
@@ -29,6 +29,7 @@ function AvAttendantsPage() {
             <IonBackButton />
           </IonButtons>
           <IonTitle>AV &amp; Attendants</IonTitle>
+          <IonButtons slot="end">{can_edit_av && <AvPdfExportButton icon_only />}</IonButtons>
         </IonToolbar>
       </IonHeader>
       <IonContent className="remove-top-padding no-gutter">
