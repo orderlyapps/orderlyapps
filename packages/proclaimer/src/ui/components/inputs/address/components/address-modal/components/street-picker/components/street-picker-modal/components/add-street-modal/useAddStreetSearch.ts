@@ -50,6 +50,9 @@ export function useAddStreetSearch(suburb: SuburbRef | undefined) {
       return newStreet;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("street_congregation_id_name_suburb_id_key")) {
+        void streetCollection.utils.refetch();
+      }
       setError(
         msg.includes("street_congregation_id_name_suburb_id_key")
           ? "This street has already been added"

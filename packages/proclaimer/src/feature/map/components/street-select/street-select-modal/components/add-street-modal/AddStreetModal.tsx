@@ -127,6 +127,7 @@ export function AddStreetModal({
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message.includes("street_congregation_id_name_suburb_id_key")) {
+        void streetCollection.utils.refetch();
         setErrorMessage("This street has already been added");
       } else {
         setErrorMessage(message);

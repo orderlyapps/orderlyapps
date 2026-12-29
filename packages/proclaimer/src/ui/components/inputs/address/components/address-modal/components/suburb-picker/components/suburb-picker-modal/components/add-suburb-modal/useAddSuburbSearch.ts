@@ -78,6 +78,9 @@ export function useAddSuburbSearch() {
       return newSuburb;
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("suburb_congregation_id_name_key")) {
+        void suburbCollection.utils.refetch();
+      }
       setError(
         msg.includes("suburb_congregation_id_name_key")
           ? "This suburb has already been added"

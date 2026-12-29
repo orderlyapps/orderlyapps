@@ -107,6 +107,7 @@ export function AddSuburbModal({ isOpen, onDidDismiss, onAdded }: AddSuburbModal
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (message.includes("suburb_congregation_id_name_key")) {
+        void suburbCollection.utils.refetch();
         setErrorMessage("This suburb has already been added");
       } else {
         setErrorMessage(message);
