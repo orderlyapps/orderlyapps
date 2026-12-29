@@ -1,4 +1,5 @@
 import type { EventRow } from "../../schemas/event.ts";
+import { isEventVisibleToPublisher } from "../../utils/event-presentation.ts";
 import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
 import { CircuitAssemblyItem } from "./components/circuit-assembly-item/CircuitAssemblyItem.tsx";
 import { ConventionItem } from "./components/convention-item/ConventionItem.tsx";
@@ -21,6 +22,8 @@ interface EventItemProps {
 export function EventItem({ event, edit_href }: EventItemProps) {
   const publisher = useStoredPublisher();
 
+  if (!isEventVisibleToPublisher(event, publisher)) return null;
+
   switch (event.type) {
     case "circuit_assembly":
       return <CircuitAssemblyItem event={event} edit_href={edit_href} />;
@@ -37,11 +40,8 @@ export function EventItem({ event, edit_href }: EventItemProps) {
     case "campaign":
       return <CampaignItem event={event} edit_href={edit_href} />;
     case "pioneer_meeting":
-      if (publisher?.standing !== "elder" && publisher?.type !== "regular_pioneer") return null;
       return <PioneerMeetingItem event={event} edit_href={edit_href} />;
     case "kingdom_ministry_school":
-      if (publisher?.standing !== "elder" && publisher?.standing !== "ministerial_servant")
-        return null;
       return <KingdomMinistrySchoolItem event={event} edit_href={edit_href} />;
     case "working_bee":
       return <WorkingBeeItem event={event} edit_href={edit_href} />;

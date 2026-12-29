@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { parseLocalDate } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
+import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 import type { EventRow } from "../schemas/event.ts";
 
 type EventType = EventRow["type"];
@@ -155,6 +156,22 @@ export function eventDateMeta(event: EventRow): string {
     ? formatEventTime(event.start_time)
     : formatEventTimeRange(event.start_time, event.end_time);
   return time ? `${date} · ${time}` : date;
+}
+
+/** Whether the event should be listed for the given publisher. Restricted
+ * types are only visible to certain standings — keep in sync with the guards
+ * in EventListRow/EventItem. A null publisher sees none of them. */
+export function isEventVisibleToPublisher(
+  event: EventRow,
+  publisher: Pick<Publisher, "standing" | "type"> | null,
+): boolean {
+  if (event.type === "pioneer_meeting") {
+    return publisher?.standing === "elder" || publisher?.type === "regular_pioneer";
+  }
+  if (event.type === "kingdom_ministry_school") {
+    return publisher?.standing === "elder" || publisher?.standing === "ministerial_servant";
+  }
+  return true;
 }
 
 /** Events that have not ended yet, sorted by start, bucketed by start month. */

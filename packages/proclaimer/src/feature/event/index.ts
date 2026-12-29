@@ -25,5 +25,6 @@ export {
   eventTitle,
   eventSubtitle,
   eventDateMeta,
+  isEventVisibleToPublisher,
 } from "./utils/event-presentation.ts";
 export type { EventGroup } from "./utils/event-presentation.ts";

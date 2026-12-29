@@ -2,15 +2,17 @@ import { useState } from "react";
 import { useLiveQuery, eq } from "@tanstack/react-db";
 import { pdf } from "@react-pdf/renderer";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
+import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
 import { PDFIconButton } from "@amodeo/proclaimer/ui/components/inputs/button/icon/pdf/PDFIconButton";
 import { eventCollection } from "../../collections/event.ts";
-import { groupUpcomingEvents } from "../../utils/event-presentation.ts";
+import { groupUpcomingEvents, isEventVisibleToPublisher } from "../../utils/event-presentation.ts";
 import { EventsPdf } from "../events-pdf/EventsPdf.tsx";
 
 export function EventsPdfDownloadButton() {
   const [is_generating, set_is_generating] = useState(false);
   const congregation = useStoredCongregation();
   const congregation_id = congregation?.id;
+  const publisher = useStoredPublisher();
 
   const { data: events } = useLiveQuery(
     (q) =>
@@ -23,7 +25,9 @@ export function EventsPdfDownloadButton() {
     [congregation_id],
   );
 
-  const groups = groupUpcomingEvents(events ?? []);
+  const groups = groupUpcomingEvents(
+    (events ?? []).filter((event) => isEventVisibleToPublisher(event, publisher)),
+  );
 
   if (!groups.length) {
     return null;

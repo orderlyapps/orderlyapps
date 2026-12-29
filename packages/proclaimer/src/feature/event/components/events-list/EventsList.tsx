@@ -1,9 +1,10 @@
 import { IonText } from "@ionic/react";
 import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
+import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
 import { Body } from "@amodeo/proclaimer/ui/components/display/text/body/Body";
 import { eventCollection } from "../../collections/event.ts";
-import { groupUpcomingEvents } from "../../utils/event-presentation.ts";
+import { groupUpcomingEvents, isEventVisibleToPublisher } from "../../utils/event-presentation.ts";
 import { EventMonthGroup } from "../event-month-group/EventMonthGroup.tsx";
 
 interface EventsListProps {
@@ -13,6 +14,7 @@ interface EventsListProps {
 export function EventsList({ edit_href }: EventsListProps) {
   const congregation = useStoredCongregation();
   const congregation_id = congregation?.id;
+  const publisher = useStoredPublisher();
 
   const { data: events } = useLiveQuery(
     (q) =>
@@ -25,7 +27,9 @@ export function EventsList({ edit_href }: EventsListProps) {
     [congregation_id],
   );
 
-  const groups = groupUpcomingEvents(events ?? []);
+  const groups = groupUpcomingEvents(
+    (events ?? []).filter((event) => isEventVisibleToPublisher(event, publisher)),
+  );
 
   if (!groups.length) {
     return (

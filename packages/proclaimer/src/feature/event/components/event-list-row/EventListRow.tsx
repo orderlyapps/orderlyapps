@@ -1,7 +1,12 @@
 import { IonItem, IonLabel } from "@ionic/react";
 import { useStoredPublisher } from "@amodeo/proclaimer/feature/publisher";
 import type { EventRow } from "../../schemas/event.ts";
-import { eventDateMeta, eventSubtitle, eventTitle } from "../../utils/event-presentation.ts";
+import {
+  eventDateMeta,
+  eventSubtitle,
+  eventTitle,
+  isEventVisibleToPublisher,
+} from "../../utils/event-presentation.ts";
 
 interface EventListRowProps {
   event: EventRow;
@@ -12,13 +17,7 @@ interface EventListRowProps {
 export function EventListRow({ event, edit_href, is_last = false }: EventListRowProps) {
   const publisher = useStoredPublisher();
 
-  if (event.type === "pioneer_meeting") {
-    if (publisher?.standing !== "elder" && publisher?.type !== "regular_pioneer") return null;
-  }
-  if (event.type === "kingdom_ministry_school") {
-    if (publisher?.standing !== "elder" && publisher?.standing !== "ministerial_servant")
-      return null;
-  }
+  if (!isEventVisibleToPublisher(event, publisher)) return null;
 
   const detail = [eventSubtitle(event), event.description.trim(), event.address.trim()]
     .filter((part): part is string => Boolean(part))
