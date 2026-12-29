@@ -16,24 +16,49 @@ import {
   type WeekendAssignmentID,
 } from "../schemas/weekend-assignment.ts";
 import type { WeekendParticipation } from "../schemas/weekend-participation.ts";
+import {
+  midweekMeetingParticipationTypeLabels,
+  midweekMeetingParticipationTypes,
+  participationTypeMap,
+  type MidweekMeetingAssignmentId,
+  type MidweekMeetingParticipationType,
+} from "@amodeo/proclaimer/feature/midweek-meeting";
 
 export type WeekendSortBy = "same_type" | "any";
 
+/** Midweek meeting assignment types that can produce stat events. "talk" is
+ *  excluded because the midweek meeting has no talk assignment. */
+export type MidweekStatType = Exclude<MidweekMeetingParticipationType, "talk">;
+
 /** A role a publisher can be statistically tracked for: a weekend meeting
- *  role, the public talk, or an AV/attendant duty. */
-export type WeekendStatType = WeekendAssignmentID | "public_talk" | AvParticipationType;
+ *  role, the public talk, a midweek meeting assignment (counted only for
+ *  midweek AV slots), or an AV/attendant duty. */
+export type WeekendStatType =
+  | WeekendAssignmentID
+  | "public_talk"
+  | MidweekStatType
+  | AvParticipationType;
 
 export const weekendStatTypeLabels: Record<WeekendStatType, string> = {
   ...weekendAssignmentLabels,
   public_talk: "Public Talk",
+  ...midweekMeetingParticipationTypeLabels,
   ...avParticipationTypeLabels,
-} as Record<WeekendStatType, string>;
+  chairman: weekendAssignmentLabels.chairman,
+  reader: weekendAssignmentLabels.reader,
+};
 
 export const weekendStatTypes = [
   ...weekendAssignmentIDs,
   "public_talk",
   ...avParticipationTypes,
 ] as WeekendStatType[];
+
+/** Midweek meeting assignment types offered as stat types (e.g. by the AV
+ *  assignment editor's "Any Stat Calculated From" options). */
+export const midweekStatTypes = midweekMeetingParticipationTypes.filter(
+  (type): type is MidweekStatType => type !== "talk",
+);
 
 export interface WeekendAssignmentStats {
   publisher_id: string;
@@ -70,43 +95,85 @@ export function weekendParticipationTypesByPublisher(
   return by_publisher;
 }
 
-/** Normalize weekend, speaker, and AV assignments into stat events. Speaker
- *  assignments count wherever the talk was given; AV assignments are scoped
- *  to the given congregation. */
+/** The meeting a stat event belongs to. Weekend-scoped events (weekend
+ *  meeting roles, the public talk, weekend AV duties) only count for weekend
+ *  assignments; midweek meeting duties and midweek AV duties only count for
+ *  midweek AV assignments. */
+export type WeekendStatMeeting = "midweek" | "weekend";
+
+/** Minimal shape of a midweek meeting assignment needed for stat events. */
+export interface MidweekStatAssignment {
+  participant_id: string;
+  week_id: string;
+  assignment_id: MidweekMeetingAssignmentId;
+  congregation_id?: string | null;
+}
+
+/** Normalize meeting assignments into stat events for the given meeting.
+ *  Weekend scope covers weekend roles, the public talk, and weekend AV
+ *  duties; midweek scope covers midweek meeting assignments (as their
+ *  participation types) and midweek AV duties. AV assignments are scoped to
+ *  the meeting by their id suffix; speaker assignments count wherever the
+ *  talk was given. Assignments are scoped to the given congregation. */
 export function buildWeekendStatEvents({
   weekend_assignments,
   speaker_assignments,
   av_assignments,
+  midweek_assignments = [],
+  meeting,
   congregation_id,
 }: {
   weekend_assignments: WeekendAssignment[];
   speaker_assignments: SpeakerAssignment[];
   av_assignments: AvAssignment[];
+  midweek_assignments?: MidweekStatAssignment[];
+  meeting: WeekendStatMeeting;
   congregation_id?: string;
 }): WeekendStatEvent[] {
   const events: WeekendStatEvent[] = [];
+  const av_meeting_suffix = meeting === "midweek" ? "_midweek" : "_weekend";
 
-  for (const assignment of weekend_assignments) {
-    if (!weekendAssignmentIdSet.has(assignment.assignment_id)) {
-      continue;
+  if (meeting === "weekend") {
+    for (const assignment of weekend_assignments) {
+      if (!weekendAssignmentIdSet.has(assignment.assignment_id)) {
+        continue;
+      }
+      events.push({
+        participant_id: assignment.participant_id,
+        stat_type: assignment.assignment_id as WeekendAssignmentID,
+        week_id: assignment.week_id,
+      });
     }
-    events.push({
-      participant_id: assignment.participant_id,
-      stat_type: assignment.assignment_id as WeekendAssignmentID,
-      week_id: assignment.week_id,
-    });
-  }
 
-  for (const assignment of speaker_assignments) {
-    events.push({
-      participant_id: assignment.speaker_id,
-      stat_type: "public_talk",
-      week_id: assignment.week_id,
-    });
+    for (const assignment of speaker_assignments) {
+      events.push({
+        participant_id: assignment.speaker_id,
+        stat_type: "public_talk",
+        week_id: assignment.week_id,
+      });
+    }
+  } else {
+    for (const assignment of midweek_assignments) {
+      if (congregation_id && assignment.congregation_id !== congregation_id) {
+        continue;
+      }
+      const stat_type = participationTypeMap[assignment.assignment_id];
+      if (!stat_type) {
+        continue;
+      }
+      events.push({
+        participant_id: assignment.participant_id,
+        stat_type,
+        week_id: assignment.week_id,
+      });
+    }
   }
 
   for (const assignment of av_assignments) {
     if (congregation_id && assignment.congregation_id !== congregation_id) {
+      continue;
+    }
+    if (!assignment.assignment_id.endsWith(av_meeting_suffix)) {
       continue;
     }
     const stat_type = avParticipationTypeMap[assignment.assignment_id];

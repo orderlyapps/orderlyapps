@@ -19,17 +19,17 @@ import {
 } from "../../../../utils/av-participation-type-labels.ts";
 import {
   weekendStatTypeLabels,
-  weekendStatTypes,
   type WeekendSortBy,
   type WeekendStatType,
 } from "@amodeo/proclaimer/feature/weekend";
+import { avStatTypes } from "../../../../utils/av-stat-types.ts";
 
 const sortOptions: { label: string; value: WeekendSortBy }[] = [
   { label: "This", value: "same_type" },
   { label: "Any", value: "any" },
 ];
 
-const statTypeOptions = weekendStatTypes.map((type) => ({
+const statTypeOptions = avStatTypes.map((type) => ({
   label: weekendStatTypeLabels[type],
   value: type,
 }));

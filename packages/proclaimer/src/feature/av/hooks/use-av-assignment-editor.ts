@@ -21,6 +21,8 @@ import {
   speakerAssignmentCollection,
   type SpeakerAssignment,
 } from "@amodeo/proclaimer/feature/speaker";
+import { midweekMeetingAssignmentCollection } from "../../midweek-meeting/collections/midweek-meeting-assignment.ts";
+import type { MidweekMeetingAssignment } from "../../midweek-meeting/schemas/midweek-meeting-assignment.ts";
 import { makeCompositeKey } from "@amodeo/proclaimer/database/util/composite-key";
 import { buildWeekendStatEvents } from "@amodeo/proclaimer/feature/weekend";
 
@@ -69,11 +71,18 @@ export function useAvAssignmentEditor({
     isError: is_speakers_error,
   } = useLiveQuery((q) => q.from({ sa: speakerAssignmentCollection }));
 
+  const {
+    data: midweek_rows,
+    isLoading: is_loading_midweek,
+    isError: is_midweek_error,
+  } = useLiveQuery((q) => q.from({ mma: midweekMeetingAssignmentCollection }));
+
   const av_assignments = (av_rows as AvAssignment[] | undefined) ?? [];
   const participations = (participation_rows as AvParticipation[] | undefined) ?? [];
   const all_publishers = (publisher_rows as Publisher[] | undefined) ?? [];
   const weekend_assignments = (weekend_rows as WeekendAssignment[] | undefined) ?? [];
   const speaker_assignments = (speaker_rows as SpeakerAssignment[] | undefined) ?? [];
+  const midweek_assignments = (midweek_rows as MidweekMeetingAssignment[] | undefined) ?? [];
 
   const typed_assignment_id = (avAssignmentIDs as readonly string[]).includes(assignment_id)
     ? (assignment_id as AvAssignmentID)
@@ -101,6 +110,8 @@ export function useAvAssignmentEditor({
     weekend_assignments: local_weekend_assignments,
     speaker_assignments,
     av_assignments,
+    midweek_assignments,
+    meeting: typed_assignment_id?.includes("midweek") ? "midweek" : "weekend",
     congregation_id,
   });
 
@@ -149,6 +160,7 @@ export function useAvAssignmentEditor({
     void publisherCollection.utils.refetch();
     void weekendAssignmentCollection.utils.refetch();
     void speakerAssignmentCollection.utils.refetch();
+    void midweekMeetingAssignmentCollection.utils.refetch();
   }
 
   const is_loading =
@@ -156,13 +168,15 @@ export function useAvAssignmentEditor({
     is_loading_participations ||
     is_loading_publishers ||
     is_loading_weekend ||
-    is_loading_speakers;
+    is_loading_speakers ||
+    is_loading_midweek;
   const is_error =
     is_av_error ||
     is_participations_error ||
     is_publishers_error ||
     is_weekend_error ||
-    is_speakers_error;
+    is_speakers_error ||
+    is_midweek_error;
 
   return {
     is_loading,

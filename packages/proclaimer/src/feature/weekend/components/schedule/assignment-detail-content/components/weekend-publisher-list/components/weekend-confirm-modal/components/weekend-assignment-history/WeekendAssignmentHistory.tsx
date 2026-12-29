@@ -6,14 +6,20 @@ import {
   buildWeekendHistoryRows,
   type WeekendAssignmentRow,
 } from "../../../../../../../../../utils/build-weekend-history-rows.ts";
+import type {
+  MidweekStatAssignment,
+  WeekendStatMeeting,
+} from "../../../../../../../../../utils/weekend-assignments.ts";
 import { MonthHeader } from "@amodeo/proclaimer/ui/components/display/month-header/MonthHeader";
 
 interface WeekendAssignmentHistoryProps {
   publisher_id: string;
   week_id: string;
+  meeting: WeekendStatMeeting;
   weekend_assignments: WeekendAssignment[];
   speaker_assignments: SpeakerAssignment[];
   av_assignments: AvAssignment[];
+  midweek_assignments?: MidweekStatAssignment[];
 }
 
 const section_list_style = { marginTop: 4, marginBottom: 0 } as const;
@@ -35,17 +41,21 @@ function renderRow(row: WeekendAssignmentRow, index: number, row_count: number) 
 export function WeekendAssignmentHistory({
   publisher_id,
   week_id,
+  meeting,
   weekend_assignments,
   speaker_assignments,
   av_assignments,
+  midweek_assignments,
 }: WeekendAssignmentHistoryProps) {
-  const { past, current, future } = buildWeekendHistoryRows(
+  const { past, current, future } = buildWeekendHistoryRows({
     publisher_id,
     week_id,
+    meeting,
     weekend_assignments,
     speaker_assignments,
     av_assignments,
-  );
+    midweek_assignments,
+  });
 
   if (past.length === 0 && current.length === 0 && future.length === 0) return null;
 

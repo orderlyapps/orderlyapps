@@ -84,3 +84,5 @@ export { SchedulePdfHeader } from "./components/schedule-pdf/components/schedule
 export { useMidweekMeetingScheduleData } from "./components/schedule-pdf/hooks/use-midweek-meeting-schedule-data.ts";
 export type { WeekScheduleData } from "./components/schedule-pdf/hooks/use-midweek-meeting-schedule-data.ts";
 export { getPublisherDisplayNameOrEmpty } from "./utils/get-publisher-display-name-or-empty.ts";
+export { participationTypeMap } from "./components/schedule/midweek-assignment-editor/components/midweek-publisher-selector/utils/participation-type-map.ts";
+export type { ParticipationType } from "./components/schedule/midweek-assignment-editor/components/midweek-publisher-selector/utils/participation-type-map.ts";

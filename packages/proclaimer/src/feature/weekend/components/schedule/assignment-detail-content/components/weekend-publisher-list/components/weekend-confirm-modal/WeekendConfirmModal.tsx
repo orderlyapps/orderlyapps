@@ -102,6 +102,7 @@ export function WeekendConfirmModal({
           <WeekendAssignmentHistory
             publisher_id={publisher.id}
             week_id={week_id}
+            meeting="weekend"
             weekend_assignments={weekend_assignments}
             speaker_assignments={speaker_assignments}
             av_assignments={av_assignments}

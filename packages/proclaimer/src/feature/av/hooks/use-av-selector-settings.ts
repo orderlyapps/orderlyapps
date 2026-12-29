@@ -1,11 +1,8 @@
 import { useState } from "react";
 import { localStorageKeyWithVariant } from "@amodeo/proclaimer/util/localStorageKeys";
 import type { AvParticipationType } from "../utils/av-participation-type-labels.ts";
-import {
-  weekendStatTypes,
-  type WeekendSortBy,
-  type WeekendStatType,
-} from "@amodeo/proclaimer/feature/weekend";
+import { type WeekendSortBy, type WeekendStatType } from "@amodeo/proclaimer/feature/weekend";
+import { avStatTypes } from "../utils/av-stat-types.ts";
 
 export interface AvSelectorSettings {
   sort_by: WeekendSortBy;
@@ -17,7 +14,7 @@ const sortByValues = new Set<string>(["same_type", "any"]);
 function defaultSettings(): AvSelectorSettings {
   return {
     sort_by: "any",
-    stat_participation_types: [...weekendStatTypes],
+    stat_participation_types: [...avStatTypes],
   };
 }
 
@@ -30,7 +27,7 @@ function readStoredSettings(participation_type: AvParticipationType): AvSelector
     const parsed: unknown = JSON.parse(stored);
     if (typeof parsed !== "object" || parsed === null) return defaults;
     const p = parsed as Record<string, unknown>;
-    const stat_type_values = new Set<string>(weekendStatTypes);
+    const stat_type_values = new Set<string>(avStatTypes);
     return {
       sort_by:
         typeof p.sort_by === "string" && sortByValues.has(p.sort_by)

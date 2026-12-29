@@ -187,6 +187,10 @@ export function AvPublisherList({
         av_assignments={(allAvAssignments as AvAssignment[] | undefined) ?? []}
         weekend_assignments={(allWeekendAssignments as WeekendAssignment[] | undefined) ?? []}
         speaker_assignments={(allSpeakerAssignments as SpeakerAssignment[] | undefined) ?? []}
+        meeting={is_midweek ? "midweek" : "weekend"}
+        midweek_assignments={
+          (allMidweekAssignments as MidweekMeetingAssignment[] | undefined) ?? []
+        }
         on_dismiss={() => set_confirm_publisher(undefined)}
         on_confirm={() => {
           if (confirm_publisher) {

@@ -26,11 +26,15 @@ export {
   weekendStatLabelFor,
   weekendStatTypeLabels,
   weekendStatTypes,
+  midweekStatTypes,
 } from "./utils/weekend-assignments.ts";
 export type {
+  MidweekStatAssignment,
+  MidweekStatType,
   WeekendAssignmentStats,
   WeekendSortBy,
   WeekendStatEvent,
+  WeekendStatMeeting,
   WeekendStatType,
 } from "./utils/weekend-assignments.ts";
 export { buildWeekendHistoryRows } from "./utils/build-weekend-history-rows.ts";

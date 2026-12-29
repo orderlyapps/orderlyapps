@@ -91,6 +91,7 @@ export function useWeekendAssignmentEditor({
     weekend_assignments: local_assignments,
     speaker_assignments,
     av_assignments,
+    meeting: "weekend",
     congregation_id,
   });
 

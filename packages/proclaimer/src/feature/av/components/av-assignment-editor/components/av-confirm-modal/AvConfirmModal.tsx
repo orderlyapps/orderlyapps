@@ -14,7 +14,11 @@ import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import type { AvAssignment } from "../../../../schemas/av-assignment.ts";
 import type { AvParticipation } from "../../../../schemas/av-participation.ts";
-import type { WeekendAssignment } from "@amodeo/proclaimer/feature/weekend";
+import type {
+  MidweekStatAssignment,
+  WeekendAssignment,
+  WeekendStatMeeting,
+} from "@amodeo/proclaimer/feature/weekend";
 import type { SpeakerAssignment } from "@amodeo/proclaimer/feature/speaker";
 import type { AvParticipationType } from "../../../../utils/av-participation-type-labels.ts";
 import { avParticipationTypeLabels } from "../../../../utils/av-participation-type-labels.ts";
@@ -31,6 +35,8 @@ interface AvConfirmModalProps {
   av_assignments: AvAssignment[];
   weekend_assignments: WeekendAssignment[];
   speaker_assignments: SpeakerAssignment[];
+  meeting: WeekendStatMeeting;
+  midweek_assignments: MidweekStatAssignment[];
   on_dismiss: () => void;
   on_confirm: () => void;
   on_remove_participant: (publisher_id: string) => void;
@@ -46,6 +52,8 @@ export function AvConfirmModal({
   av_assignments,
   weekend_assignments,
   speaker_assignments,
+  meeting,
+  midweek_assignments,
   on_dismiss,
   on_confirm,
   on_remove_participant,
@@ -100,9 +108,11 @@ export function AvConfirmModal({
           <WeekendAssignmentHistory
             publisher_id={publisher.id}
             week_id={week_id}
+            meeting={meeting}
             weekend_assignments={weekend_assignments}
             speaker_assignments={speaker_assignments}
             av_assignments={av_assignments}
+            midweek_assignments={midweek_assignments}
           />
         )}
         <div className="ion-padding">
