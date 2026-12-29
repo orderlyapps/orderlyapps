@@ -1,14 +1,16 @@
 import { format, parseISO } from "date-fns";
 import type { Assignment } from "../hooks/useAssignments.ts";
 
-export type AssignmentMonthGroup = {
+export type AssignmentMonthGroup<T extends Assignment = Assignment> = {
   label: string;
-  assignments: Assignment[];
+  assignments: T[];
 };
 
-export const groupAssignmentsByMonth = (assignments: Assignment[]): AssignmentMonthGroup[] => {
+export const groupAssignmentsByMonth = <T extends Assignment>(
+  assignments: T[],
+): AssignmentMonthGroup<T>[] => {
   const currentYear = new Date().getFullYear();
-  const groups: Map<string, Assignment[]> = new Map();
+  const groups: Map<string, T[]> = new Map();
 
   for (const assignment of assignments) {
     const date = parseISO(assignment.week_id);

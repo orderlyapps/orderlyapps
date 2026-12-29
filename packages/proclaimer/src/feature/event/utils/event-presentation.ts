@@ -123,6 +123,7 @@ export function formatEventTime(time: string | null | undefined): string | undef
   return new Date(2000, 0, 1, hour, minute).toLocaleTimeString(undefined, {
     hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   });
 }
 
