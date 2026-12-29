@@ -6,7 +6,22 @@ import { participationAssignmentIds } from "./participation-assignment-ids.ts";
 export interface PublisherStats {
   publisher_id: string;
   weeks_away_closest: number | null;
-  avg_weeks_between: number | null;
+  weeks_away_same_type: number | null;
+}
+
+function closestWeeksAway(week_ids: string[] | undefined, current_week_id: string): number | null {
+  const current_date = parseISO(current_week_id);
+  let closest: number | null = null;
+
+  for (const week_id of week_ids ?? []) {
+    if (week_id === current_week_id) continue;
+    const weeks_away = Math.abs(differenceInWeeks(parseISO(week_id), current_date));
+    if (closest === null || weeks_away < closest) {
+      closest = weeks_away;
+    }
+  }
+
+  return closest;
 }
 
 export function computeStats(
@@ -16,57 +31,36 @@ export function computeStats(
   stat_participation_types?: ParticipationType[],
 ): Map<string, PublisherStats> {
   const types_for_stats = stat_participation_types ?? [participation_type];
-  const relevant_ids = new Set<string>();
+  const any_ids = new Set<string>();
   for (const type of types_for_stats) {
     for (const id of participationAssignmentIds[type]) {
-      relevant_ids.add(id);
+      any_ids.add(id);
     }
   }
-  const current_date = parseISO(current_week_id);
+  const same_type_ids = new Set<string>(participationAssignmentIds[participation_type] ?? []);
 
-  const by_publisher = new Map<string, string[]>();
-  for (const a of assignments) {
-    if (!relevant_ids.has(a.assignment_id)) continue;
-    if (!by_publisher.has(a.participant_id)) by_publisher.set(a.participant_id, []);
-    by_publisher.get(a.participant_id)!.push(a.week_id);
+  const any_week_ids = new Map<string, string[]>();
+  const same_type_week_ids = new Map<string, string[]>();
+  for (const assignment of assignments) {
+    if (any_ids.has(assignment.assignment_id)) {
+      const weeks = any_week_ids.get(assignment.participant_id) ?? [];
+      weeks.push(assignment.week_id);
+      any_week_ids.set(assignment.participant_id, weeks);
+    }
+    if (same_type_ids.has(assignment.assignment_id)) {
+      const weeks = same_type_week_ids.get(assignment.participant_id) ?? [];
+      weeks.push(assignment.week_id);
+      same_type_week_ids.set(assignment.participant_id, weeks);
+    }
   }
 
   const stats = new Map<string, PublisherStats>();
-  for (const [publisher_id, week_ids] of by_publisher) {
-    const past_weeks = week_ids
-      .filter((w) => w < current_week_id)
-      .sort()
-      .reverse();
-
-    const future_weeks = week_ids.filter((w) => w > current_week_id).sort();
-
-    let weeks_away_closest: number | null = null;
-
-    // Check closest past assignment
-    if (past_weeks.length > 0) {
-      const weeks_away = differenceInWeeks(current_date, parseISO(past_weeks[0]));
-      weeks_away_closest = weeks_away;
-    }
-
-    // Check closest future assignment
-    if (future_weeks.length > 0) {
-      const weeks_away = differenceInWeeks(parseISO(future_weeks[0]), current_date);
-      if (weeks_away_closest === null || weeks_away < weeks_away_closest) {
-        weeks_away_closest = weeks_away;
-      }
-    }
-
-    let avg_weeks_between: number | null = null;
-    if (past_weeks.length >= 2) {
-      const sorted = [...past_weeks].sort();
-      let total_gap = 0;
-      for (let i = 1; i < sorted.length; i++) {
-        total_gap += differenceInWeeks(parseISO(sorted[i]), parseISO(sorted[i - 1]));
-      }
-      avg_weeks_between = total_gap / (sorted.length - 1);
-    }
-
-    stats.set(publisher_id, { publisher_id, weeks_away_closest, avg_weeks_between });
+  for (const publisher_id of new Set([...any_week_ids.keys(), ...same_type_week_ids.keys()])) {
+    stats.set(publisher_id, {
+      publisher_id,
+      weeks_away_closest: closestWeeksAway(any_week_ids.get(publisher_id), current_week_id),
+      weeks_away_same_type: closestWeeksAway(same_type_week_ids.get(publisher_id), current_week_id),
+    });
   }
 
   return stats;

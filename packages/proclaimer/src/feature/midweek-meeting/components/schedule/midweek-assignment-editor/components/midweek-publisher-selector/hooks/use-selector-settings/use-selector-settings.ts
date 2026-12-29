@@ -3,11 +3,13 @@ import { localStorageKeyWithVariant } from "@amodeo/proclaimer/util/localStorage
 import type { ParticipationType } from "../../utils/participation-type-map.ts";
 import { participationTypeMap } from "../../utils/participation-type-map.ts";
 
-export type GenderFilter = "all" | "male" | "female";
+export type GenderFilter = "all" | "male" | "female" | "match";
+export type MidweekSortBy = "same_type" | "any";
 
 export interface PublisherSelectorSettings {
   gender: GenderFilter;
   stat_participation_types: ParticipationType[];
+  sort_by: MidweekSortBy;
 }
 
 export const genderFilteredTypes: ParticipationType[] = ["apply", "assistant"];
@@ -16,13 +18,18 @@ export function usesGenderFilter(participation_type: ParticipationType): boolean
   return genderFilteredTypes.includes(participation_type);
 }
 
-const genderFilterValues: GenderFilter[] = ["all", "male", "female"];
+const genderFilterValues: GenderFilter[] = ["all", "male", "female", "match"];
+const sortByValues = new Set<string>(["same_type", "any"]);
 const participationTypeValues = new Set<string>(Object.values(participationTypeMap));
+const defaultStatParticipationTypes = [
+  ...new Set(Object.values(participationTypeMap)),
+] as ParticipationType[];
 
 function defaultSettings(participation_type: ParticipationType): PublisherSelectorSettings {
   return {
-    gender: "all",
-    stat_participation_types: [participation_type],
+    gender: participation_type === "assistant" ? "match" : "all",
+    stat_participation_types: [...defaultStatParticipationTypes],
+    sort_by: "any",
   };
 }
 
@@ -44,6 +51,10 @@ function readStoredSettings(participation_type: ParticipationType): PublisherSel
         p.stat_participation_types.every((t) => participationTypeValues.has(t as string))
           ? (p.stat_participation_types as ParticipationType[])
           : defaults.stat_participation_types,
+      sort_by:
+        typeof p.sort_by === "string" && sortByValues.has(p.sort_by)
+          ? (p.sort_by as MidweekSortBy)
+          : defaults.sort_by,
     };
   } catch {
     return defaults;
@@ -70,8 +81,9 @@ export function useSelectorSettings(participation_type: ParticipationType | null
     });
   }
 
-  function setSettings(next: PublisherSelectorSettings) {
+  function setSettings(patch: Partial<PublisherSelectorSettings>) {
     if (!participation_type) return;
+    const next = { ...state.settings, ...patch };
     const key = localStorageKeyWithVariant("midweekSelectorSettings", participation_type);
     localStorage.setItem(key, JSON.stringify(next));
     set_state({ type: participation_type, settings: next });

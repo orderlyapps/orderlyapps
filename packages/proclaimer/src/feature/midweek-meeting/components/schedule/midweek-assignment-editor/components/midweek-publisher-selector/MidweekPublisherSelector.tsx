@@ -10,6 +10,7 @@ import type {
 } from "../../../../../schemas/midweek-meeting-assignment.ts";
 import { midweekMeetingAssignmentCollection } from "../../../../../collections/midweek-meeting-assignment.ts";
 import { participationTypeMap } from "./utils/participation-type-map.ts";
+import { partnerAssignmentIdFor } from "../../../../../utils/partner-assignment.ts";
 import { useSelectorSettings } from "./hooks/use-selector-settings/use-selector-settings.ts";
 import { usesGenderFilter } from "./hooks/use-selector-settings/use-selector-settings.ts";
 import { usePublisherStats } from "./hooks/use-publisher-stats/use-publisher-stats.ts";
@@ -86,6 +87,38 @@ export function MidweekPublisherSelector({
       .map((a) => a.participant_id),
   );
 
+  const match_reference_for = (mode: "assignee" | "assistant"): Publisher | undefined => {
+    const mode_participation_type =
+      mode === "assistant" ? assistant_participation_type : participation_type;
+    const settings =
+      mode === "assistant" ? assistant_settings_api.settings : assignee_settings_api.settings;
+    if (
+      !mode_participation_type ||
+      !usesGenderFilter(mode_participation_type) ||
+      settings.gender !== "match"
+    ) {
+      return undefined;
+    }
+
+    const assignment_slot_id =
+      mode === "assistant"
+        ? assistantId
+        : participation_type === "assistant"
+          ? assignment_id
+          : undefined;
+    const partner = assignment_slot_id ? partnerAssignmentIdFor(assignment_slot_id) : undefined;
+    if (!partner) return undefined;
+
+    const partner_assignment = ((allAssignments as MidweekMeetingAssignment[] | undefined) ?? [])
+      .filter(
+        (a) => a.week_id === week_id && (!congregation_id || a.congregation_id === congregation_id),
+      )
+      .find((a) => a.assignment_id === partner.assignment_id);
+    return partner_assignment
+      ? publishers.find((p) => p.id === partner_assignment.participant_id)
+      : undefined;
+  };
+
   if (!assistantId) {
     return (
       <>
@@ -105,6 +138,8 @@ export function MidweekPublisherSelector({
           participation_type={participation_type}
           participation_types={participation_types}
           publisher_ids_with_week_assignment={publisher_ids_with_week_assignment}
+          sort_by={assignee_settings_api.settings.sort_by}
+          match_reference={match_reference_for("assignee")}
         />
         <PublisherSelectModal
           is_open={is_modal_open}
@@ -134,6 +169,8 @@ export function MidweekPublisherSelector({
         assignee_stats={assignee_stats}
         assistant_stats={assistant_stats}
         participation_types={participation_types}
+        assignee_match_reference={match_reference_for("assignee")}
+        assistant_match_reference={match_reference_for("assistant")}
         onChangeAssignee={assignee_settings_api.setSettings}
         onChangeAssistant={assistant_settings_api.setSettings}
         onSelectAssignee={(id) => handleSelectPublisher(id, "assignee")}

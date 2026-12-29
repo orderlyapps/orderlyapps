@@ -3,6 +3,7 @@ import { differenceInWeeks, parseISO } from "date-fns";
 import type { MidweekMeetingAssignment } from "../../../../../../../../../schemas/midweek-meeting-assignment.ts";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { participationTypeMap } from "../../../../../midweek-publisher-selector/utils/participation-type-map.ts";
+import { partnerAssignmentIdFor } from "../../../../../../../../../utils/partner-assignment.ts";
 import { MonthHeader } from "@amodeo/proclaimer/ui/components/display/month-header/MonthHeader";
 
 interface AssignmentHistoryProps {
@@ -27,32 +28,6 @@ function getAssignmentTypeLabel(assignment_id: string): string {
   const type = participationTypeMap[assignment_id as keyof typeof participationTypeMap];
   if (!type) return assignment_id.replace(/_/g, " ");
   return type.replace(/_/g, " ");
-}
-
-function getPartnerAssignment(
-  assignment_id: string,
-): { assignment_id: string; preposition: "with" | "for" } | null {
-  const apply_match = assignment_id.match(/^(school_\d)_apply_(\d)$/);
-  if (apply_match) {
-    return {
-      assignment_id: `${apply_match[1]}_assistant_${apply_match[2]}`,
-      preposition: "with",
-    };
-  }
-  const assistant_match = assignment_id.match(/^(school_\d)_assistant_(\d)$/);
-  if (assistant_match) {
-    return {
-      assignment_id: `${assistant_match[1]}_apply_${assistant_match[2]}`,
-      preposition: "for",
-    };
-  }
-  if (assignment_id === "cbs_conductor") {
-    return { assignment_id: "cbs_reader", preposition: "with" };
-  }
-  if (assignment_id === "cbs_reader") {
-    return { assignment_id: "cbs_conductor", preposition: "for" };
-  }
-  return null;
 }
 
 function renderRow(row: AssignmentHistoryRow, index: number, row_count: number) {
@@ -82,7 +57,7 @@ export function AssignmentHistory({
   const to_row = (a: MidweekMeetingAssignment): AssignmentHistoryRow => {
     const weeks_away = Math.abs(differenceInWeeks(parseISO(a.week_id), current_date));
 
-    const partner_assignment = getPartnerAssignment(a.assignment_id);
+    const partner_assignment = partnerAssignmentIdFor(a.assignment_id);
     let partner_suffix = "";
     if (partner_assignment) {
       const partner_record = all_assignments.find(

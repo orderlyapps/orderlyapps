@@ -16,6 +16,7 @@ import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import type { ParticipationType } from "../../utils/participation-type-map.ts";
 import type {
   GenderFilter,
+  MidweekSortBy,
   PublisherSelectorSettings,
 } from "../../hooks/use-selector-settings/use-selector-settings.ts";
 import { usesGenderFilter } from "../../hooks/use-selector-settings/use-selector-settings.ts";
@@ -26,6 +27,16 @@ const genderOptions: { label: string; value: GenderFilter }[] = [
   { label: "Both", value: "all" },
   { label: "Male", value: "male" },
   { label: "Female", value: "female" },
+];
+
+const matchGenderOption: { label: string; value: GenderFilter } = {
+  label: "Match",
+  value: "match",
+};
+
+const sortOptions: { label: string; value: MidweekSortBy }[] = [
+  { label: "This", value: "same_type" },
+  { label: "Any", value: "any" },
 ];
 
 const participationTypeOptions: { label: string; value: ParticipationType }[] = [
@@ -45,7 +56,7 @@ const participationTypeOptions: { label: string; value: ParticipationType }[] = 
 interface SettingsAccordionProps {
   participation_type: ParticipationType;
   settings: PublisherSelectorSettings;
-  on_change: (settings: PublisherSelectorSettings) => void;
+  on_change: (patch: Partial<PublisherSelectorSettings>) => void;
 }
 
 export function SettingsAccordion({
@@ -77,15 +88,18 @@ export function SettingsAccordion({
                 {usesGenderFilter(participation_type) && (
                   <IonItem>
                     <IonSelect
-                      label="Gender"
+                      label="Filter"
                       labelPlacement="stacked"
                       interface="popover"
                       value={settings.gender}
                       onIonChange={(event) =>
-                        on_change({ ...settings, gender: event.detail.value as GenderFilter })
+                        on_change({ gender: event.detail.value as GenderFilter })
                       }
                     >
-                      {genderOptions.map((option) => (
+                      {(participation_type === "assistant"
+                        ? [matchGenderOption, ...genderOptions]
+                        : genderOptions
+                      ).map((option) => (
                         <IonSelectOption key={option.value} value={option.value}>
                           {option.label}
                         </IonSelectOption>
@@ -95,7 +109,24 @@ export function SettingsAccordion({
                 )}
                 <IonItem>
                   <IonSelect
-                    label="Weeks Away Calculated From"
+                    label="Sort By"
+                    labelPlacement="stacked"
+                    interface="popover"
+                    value={settings.sort_by}
+                    onIonChange={(event) =>
+                      on_change({ sort_by: event.detail.value as MidweekSortBy })
+                    }
+                  >
+                    {sortOptions.map((option) => (
+                      <IonSelectOption key={option.value} value={option.value}>
+                        {option.label}
+                      </IonSelectOption>
+                    ))}
+                  </IonSelect>
+                </IonItem>
+                <IonItem>
+                  <IonSelect
+                    label="Any Stat Calculated From:"
                     labelPlacement="stacked"
                     interface="popover"
                     multiple
@@ -103,7 +134,7 @@ export function SettingsAccordion({
                     onIonChange={(event) => {
                       const value = event.detail.value as ParticipationType[] | undefined;
                       if (Array.isArray(value)) {
-                        on_change({ ...settings, stat_participation_types: value });
+                        on_change({ stat_participation_types: value });
                       }
                     }}
                   >

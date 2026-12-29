@@ -1,12 +1,16 @@
-import { IonItem, IonLabel, IonList, IonNote } from "@ionic/react";
+import { IonItem, IonLabel, IonList } from "@ionic/react";
 import type { Publisher } from "@amodeo/proclaimer/feature/publisher";
-import { MultiColumnList } from "@amodeo/proclaimer/ui/components/display/multi-column-list/MultiColumnList";
 import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import type { PublisherStats } from "../midweek-publisher-selector/hooks/use-publisher-stats/use-publisher-stats.ts";
-import type { GenderFilter } from "../midweek-publisher-selector/hooks/use-selector-settings/use-selector-settings.ts";
+import type {
+  GenderFilter,
+  MidweekSortBy,
+} from "../midweek-publisher-selector/hooks/use-selector-settings/use-selector-settings.ts";
 import type { ParticipationType } from "../midweek-publisher-selector/utils/participation-type-map.ts";
+import { eligiblePublishers } from "./utils/eligible-publishers.ts";
 import { sortPublishers } from "./utils/sort-publishers.ts";
-import { getStatLabel } from "./utils/get-stat-label.ts";
+import { getAnyStatLabel, getThisStatLabel } from "./utils/get-stat-label.ts";
+import { statsGridStyle } from "./utils/stats-grid-style.ts";
 import { PublisherListItem } from "./components/publisher-list-item/PublisherListItem.tsx";
 
 interface PublisherListProps {
@@ -18,6 +22,8 @@ interface PublisherListProps {
   participation_type: ParticipationType;
   participation_types: Map<string, Set<ParticipationType>>;
   publisher_ids_with_week_assignment?: Set<string>;
+  sort_by: MidweekSortBy;
+  match_reference?: Publisher | null;
 }
 
 export function PublisherList({
@@ -29,19 +35,16 @@ export function PublisherList({
   participation_type,
   participation_types,
   publisher_ids_with_week_assignment,
+  sort_by,
+  match_reference,
 }: PublisherListProps) {
-  const filtered_publishers = publishers.filter((p) => {
-    if (p.archived_at) return false;
-
-    const is_participant = p.id
-      ? (participation_types.get(p.id)?.has(participation_type) ?? false)
-      : false;
-    if (!is_participant) return false;
-
-    if (gender && gender !== "all" && p.gender !== gender) return false;
-
-    return true;
-  });
+  const filtered_publishers = eligiblePublishers(
+    publishers,
+    participation_types,
+    participation_type,
+    gender,
+    match_reference,
+  );
 
   if (filtered_publishers.length === 0) {
     return (
@@ -53,29 +56,43 @@ export function PublisherList({
     );
   }
 
-  const sorted = sortPublishers(filtered_publishers, stats);
+  const sorted = sortPublishers(filtered_publishers, stats, sort_by);
 
   return (
     <>
-      <IonList className="ion-margin" inset>
-        <IonItem>
+      <IonList inset>
+        <IonItem lines="none">
           <IonLabel>{filtered_publishers.length} publishers</IonLabel>
-          <IonNote slot="end">{publishers.length} total</IonNote>
+          <div
+            slot="end"
+            style={{
+              ...statsGridStyle,
+              color: "var(--ion-color-medium)",
+              fontSize: 12,
+            }}
+          >
+            <span>This</span>
+            <span>Any</span>
+          </div>
         </IonItem>
       </IonList>
-      <MultiColumnList<Publisher>
-        items={sorted}
-        get_id={(item) => item.id ?? ""}
-        render_item={(item) => (
+      <IonList inset>
+        {sorted.map((publisher, index) => (
           <PublisherListItem
-            publisher={item}
-            selected={selected_id === item.id}
-            stat_label={getStatLabel(item.id, stats)}
-            on_select={() => on_select(item.id ?? "")}
-            has_week_assignment={publisher_ids_with_week_assignment?.has(item.id ?? "") ?? false}
+            key={publisher.id ?? ""}
+            publisher={publisher}
+            selected={selected_id === publisher.id}
+            this_stat_label={getThisStatLabel(publisher.id, stats) ?? "—"}
+            any_stat_label={getAnyStatLabel(publisher.id, stats) ?? "—"}
+            sort_by={sort_by}
+            on_select={() => on_select(publisher.id ?? "")}
+            has_week_assignment={
+              publisher_ids_with_week_assignment?.has(publisher.id ?? "") ?? false
+            }
+            lines={index === sorted.length - 1 ? "none" : "inset"}
           />
-        )}
-      />
+        ))}
+      </IonList>
       <Space size="2xl" />
     </>
   );

@@ -28,8 +28,10 @@ interface PublisherSegmentProps {
   assignee_stats: Map<string, PublisherStats>;
   assistant_stats: Map<string, PublisherStats>;
   participation_types: Map<string, Set<ParticipationType>>;
-  onChangeAssignee: (settings: PublisherSelectorSettings) => void;
-  onChangeAssistant: (settings: PublisherSelectorSettings) => void;
+  assignee_match_reference?: Publisher | null;
+  assistant_match_reference?: Publisher | null;
+  onChangeAssignee: (patch: Partial<PublisherSelectorSettings>) => void;
+  onChangeAssistant: (patch: Partial<PublisherSelectorSettings>) => void;
   onSelectAssignee: (id: string) => void;
   onSelectAssistant: (id: string) => void;
   publisher_ids_with_week_assignment?: Set<string>;
@@ -47,6 +49,8 @@ export function PublisherSegment({
   assignee_stats,
   assistant_stats,
   participation_types,
+  assignee_match_reference,
+  assistant_match_reference,
   onChangeAssignee,
   onChangeAssistant,
   onSelectAssignee,
@@ -86,6 +90,8 @@ export function PublisherSegment({
             participation_type={participation_type}
             participation_types={participation_types}
             publisher_ids_with_week_assignment={publisher_ids_with_week_assignment}
+            sort_by={assignee_settings.sort_by}
+            match_reference={assignee_match_reference}
           />
         </IonSegmentContent>
         <IonSegmentContent id="assistant">
@@ -105,6 +111,8 @@ export function PublisherSegment({
             participation_type={assistant_participation_type}
             participation_types={participation_types}
             publisher_ids_with_week_assignment={publisher_ids_with_week_assignment}
+            sort_by={assistant_settings.sort_by}
+            match_reference={assistant_match_reference}
           />
         </IonSegmentContent>
       </IonSegmentView>
