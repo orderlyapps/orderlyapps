@@ -23,7 +23,11 @@ function TerritoryServantPage() {
       </IonHeader>
       <IonContent className="ion-padding">
         <IonList>
-          <NavItem label="Map" to="/home/service-overseer/map" />
+          <NavItem label="Records" to="/home/service-overseer/map-log" />
+          <NavItem label="Tags" to="/home/service-overseer/map-tags" />
+          <NavItem label="Do Not Calls" to="/home/service-overseer/do-not-calls" />
+          <NavItem label="PDFs" to="/home/service-overseer/pdfs" />
+          {/* <NavItem label="Auto Checkout" to="/home/service-overseer/map-checkout" /> */}
         </IonList>
       </IonContent>
     </IonPage>
