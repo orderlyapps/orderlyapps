@@ -1,11 +1,9 @@
-import { IonItem, IonLabel, IonList } from "@ionic/react";
-import { and, eq, gte, useLiveQuery } from "@tanstack/react-db";
-import { format } from "date-fns";
+import { IonText } from "@ionic/react";
+import { eq, useLiveQuery } from "@tanstack/react-db";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
 import { Body } from "@amodeo/proclaimer/ui/components/display/text/body/Body";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
 import { eventCollection } from "../../collections/event.ts";
-import { groupEventsByMonth } from "../../utils/groupEventsByMonth.ts";
+import { groupUpcomingEvents } from "../../utils/event-presentation.ts";
 import { EventMonthGroup } from "../event-month-group/EventMonthGroup.tsx";
 
 interface EventsListProps {
@@ -15,39 +13,40 @@ interface EventsListProps {
 export function EventsList({ edit_href }: EventsListProps) {
   const congregation = useStoredCongregation();
   const congregation_id = congregation?.id;
-  const today_str = format(new Date(), "yyyy-MM-dd");
 
   const { data: events } = useLiveQuery(
     (q) =>
       congregation_id
         ? q
             .from({ e: eventCollection })
-            .where(({ e }) =>
-              and(eq(e.congregation_id, congregation_id), gte(e.start_date, today_str)),
-            )
+            .where(({ e }) => eq(e.congregation_id, congregation_id))
             .orderBy(({ e }) => e.start_date)
         : undefined,
-    [congregation_id, today_str],
+    [congregation_id],
   );
 
-  if (!events?.length) {
+  const groups = groupUpcomingEvents(events ?? []);
+
+  if (!groups.length) {
     return (
-      <IonList>
-        <IonItem lines="none">
-          <IonLabel>
-            <Body>No events</Body>
-          </IonLabel>
-        </IonItem>
-      </IonList>
+      <div style={{ padding: "40px 24px", textAlign: "center" }}>
+        <IonText color="medium">
+          <Body>No upcoming events.</Body>
+        </IonText>
+      </div>
     );
   }
 
   return (
     <>
-      {groupEventsByMonth(events).map((group) => (
-        <EventMonthGroup key={group.label} group={group} edit_href={edit_href} />
+      {groups.map((group) => (
+        <EventMonthGroup
+          key={group.key}
+          label={group.label}
+          events={group.events}
+          edit_href={edit_href}
+        />
       ))}
-      <Space />
     </>
   );
 }

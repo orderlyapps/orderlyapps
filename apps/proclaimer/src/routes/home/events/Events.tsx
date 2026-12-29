@@ -26,7 +26,7 @@ function HomeEventsPage() {
       <IonHeader>
         <IonToolbar>
           <IonButtons slot="start">
-            <IonBackButton />
+            <IonBackButton defaultHref="/home" />
           </IonButtons>
           <IonTitle>Events</IonTitle>
           {can_edit && (
@@ -36,8 +36,14 @@ function HomeEventsPage() {
           )}
         </IonToolbar>
       </IonHeader>
-      <IonContent className="ion-padding">
+      <IonContent fullscreen>
+        <IonHeader collapse="condense">
+          <IonToolbar>
+            <IonTitle size="large">Events</IonTitle>
+          </IonToolbar>
+        </IonHeader>
         <EventsList edit_href={edit_href} />
+        <div style={{ paddingBottom: 48 }} />
       </IonContent>
     </IonPage>
   );

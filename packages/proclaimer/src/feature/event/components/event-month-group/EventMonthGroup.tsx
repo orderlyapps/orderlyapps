@@ -1,28 +1,28 @@
-import { IonItem, IonLabel, IonList } from "@ionic/react";
-import { Body } from "@amodeo/proclaimer/ui/components/display/text/body/Body";
-import { Space } from "@amodeo/proclaimer/ui/components/layout/space/Space";
-import type { MonthGroup } from "../../utils/groupEventsByMonth.ts";
-import { EventItem } from "../event-item/EventItem.tsx";
+import { IonList } from "@ionic/react";
+import { MonthHeader } from "@amodeo/proclaimer/ui/components/display/month-header/MonthHeader";
+import type { EventRow } from "../../schemas/event.ts";
+import { EventListRow } from "../event-list-row/EventListRow.tsx";
 
 interface EventMonthGroupProps {
-  group: MonthGroup;
+  label: string;
+  events: EventRow[];
   edit_href?: (event_id: string) => string;
 }
 
-export function EventMonthGroup({ group, edit_href }: EventMonthGroupProps) {
+export function EventMonthGroup({ label, events, edit_href }: EventMonthGroupProps) {
   return (
-    <IonList>
-      <IonItem>
-        <IonLabel className="ion-margin">
-          <Body size="xl" color="primary">
-            {group.label.toUpperCase()}
-          </Body>
-        </IonLabel>
-      </IonItem>
-      {group.events.map((event) => (
-        <EventItem key={event.id} event={event} edit_href={edit_href?.(event.id)} />
-      ))}
-      <Space size="sm" />
-    </IonList>
+    <div>
+      <MonthHeader label={label} />
+      <IonList style={{ marginTop: 4 }}>
+        {events.map((event, index) => (
+          <EventListRow
+            key={event.id}
+            event={event}
+            edit_href={edit_href?.(event.id)}
+            is_last={index === events.length - 1}
+          />
+        ))}
+      </IonList>
+    </div>
   );
 }

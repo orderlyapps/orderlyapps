@@ -14,6 +14,14 @@ export { groupEventsByMonth } from "./utils/groupEventsByMonth.ts";
 export type { MonthGroup } from "./utils/groupEventsByMonth.ts";
 export { EventEditor } from "./components/event-editor/EventEditor.tsx";
 export { EventItem } from "./components/event-item/EventItem.tsx";
+export { EventListRow } from "./components/event-list-row/EventListRow.tsx";
 export { EventMonthGroup } from "./components/event-month-group/EventMonthGroup.tsx";
 export { EventsList } from "./components/events-list/EventsList.tsx";
 export { HomeEvents } from "./components/home-events/HomeEvents.tsx";
+export {
+  groupUpcomingEvents,
+  eventTitle,
+  eventSubtitle,
+  eventDateMeta,
+} from "./utils/event-presentation.ts";
+export type { EventGroup } from "./utils/event-presentation.ts";
