@@ -51,8 +51,10 @@ export function DoorToDoorContent() {
   const { zoomToRef } = useMapZoom();
   const { styleId } = useMapStyle();
   const { fabVisible } = useQuickLinks();
-  const { has_service_overseer, has_congregation_admin, is_super_admin } = usePermissions();
-  const can_delete_do_not_call = has_service_overseer || has_congregation_admin || is_super_admin;
+  const { has_service_overseer, has_congregation_admin, is_super_admin, has_territory_servant } =
+    usePermissions();
+  const can_delete_do_not_call =
+    has_service_overseer || has_congregation_admin || is_super_admin || has_territory_servant;
 
   return (
     <>

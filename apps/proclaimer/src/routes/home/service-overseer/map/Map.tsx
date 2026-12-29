@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { IonPage, IonHeader, IonContent } from "@ionic/react";
+import { Redirect } from "react-router-dom";
 import { ServiceOverseerMapHeader } from "@amodeo/proclaimer/feature/map";
 import { ServiceOverseerMapContent } from "@amodeo/proclaimer/feature/map";
 import { MapMenu } from "@amodeo/proclaimer/feature/map";
@@ -24,6 +25,7 @@ import {
   type SelectableStyleId,
 } from "@amodeo/proclaimer/ui/vendor/mapbox/mapbox-styles";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
+import { usePermissions } from "@amodeo/proclaimer/feature/permission";
 import { mapCollection } from "@amodeo/proclaimer/feature/territory";
 import { boundaryToBounds } from "@amodeo/proclaimer/feature/map";
 
@@ -80,6 +82,13 @@ function ServiceOverseerMapPage() {
     });
   const [kml_geojson, set_kml_geojson] = useState<GeoJSON.FeatureCollection | null>(null);
   const congregation = useStoredCongregation();
+  const permissions = usePermissions();
+  const can_edit_maps =
+    permissions.has_territory_servant ||
+    permissions.has_service_overseer ||
+    permissions.has_congregation_admin ||
+    permissions.is_super_admin;
+  const can_edit_do_not_call = can_edit_maps;
 
   function handleScreenshotSettingsChange(settings: ScreenshotSettings) {
     set_screenshot_settings(settings);
@@ -146,6 +155,10 @@ function ServiceOverseerMapPage() {
     handleAddBlock,
     handleSave,
   } = useMapPage((bounds) => bounds && fitBoundsRef.current?.(bounds));
+
+  if (permissions.is_loaded && !can_edit_maps) {
+    return <Redirect to="/home" />;
+  }
 
   function handleCreateMapFromBoundary(name: string, boundary: number[][]) {
     const congregation_id = congregation?.id;
@@ -216,6 +229,7 @@ function ServiceOverseerMapPage() {
             styleId={style_id}
             customLocalStyleSettings={custom_local_style_settings}
             kmlGeoJson={kml_geojson}
+            canEditDoNotCall={can_edit_do_not_call}
             onCreateMapFromBoundary={handleCreateMapFromBoundary}
           />
         </IonContent>

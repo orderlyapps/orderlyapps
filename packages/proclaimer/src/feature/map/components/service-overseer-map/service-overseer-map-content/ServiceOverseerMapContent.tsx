@@ -40,6 +40,7 @@ type Props = {
   styleId: SelectableStyleId;
   customLocalStyleSettings: CustomLocalStyleSettings;
   kmlGeoJson: GeoJSON.FeatureCollection | null;
+  canEditDoNotCall: boolean;
   onCreateMapFromBoundary: (name: string, boundary: number[][]) => void;
 };
 
@@ -54,6 +55,7 @@ export function ServiceOverseerMapContent({
   styleId,
   customLocalStyleSettings,
   kmlGeoJson,
+  canEditDoNotCall,
   onCreateMapFromBoundary,
 }: Props) {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -139,7 +141,7 @@ export function ServiceOverseerMapContent({
         )}
       </MapView>
 
-      {!screenshotMode && (
+      {!screenshotMode && canEditDoNotCall && (
         <IonFab vertical="bottom" horizontal="end" slot="fixed">
           <IonFabButton onClick={() => setIsModalOpen(true)}>
             <IonIcon icon={add} />
@@ -165,13 +167,17 @@ export function ServiceOverseerMapContent({
       <DoNotCallAlert
         selected={selectedDoNotCall}
         onDismiss={() => setSelectedDoNotCall(null)}
-        onDelete={(id) => doNotCallCollection.delete(id)}
-        onEditLocation={() => {
-          if (selectedDoNotCall) {
-            startEditing(selectedDoNotCall);
-            setSelectedDoNotCall(null);
-          }
-        }}
+        onDelete={canEditDoNotCall ? (id) => doNotCallCollection.delete(id) : undefined}
+        onEditLocation={
+          canEditDoNotCall
+            ? () => {
+                if (selectedDoNotCall) {
+                  startEditing(selectedDoNotCall);
+                  setSelectedDoNotCall(null);
+                }
+              }
+            : undefined
+        }
       />
 
       <DoNotCallUnitModal

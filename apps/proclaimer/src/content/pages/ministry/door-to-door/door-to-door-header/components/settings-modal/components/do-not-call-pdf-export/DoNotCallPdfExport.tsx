@@ -25,7 +25,8 @@ function compareDoNotCalls(a: DoNotCall, b: DoNotCall): number {
 export function DoNotCallPdfExport() {
   const [presentAlert] = useIonAlert();
   const [is_generating, set_is_generating] = useState(false);
-  const { has_service_overseer, has_congregation_admin, is_super_admin } = usePermissions();
+  const { has_service_overseer, has_congregation_admin, is_super_admin, has_territory_servant } =
+    usePermissions();
   const congregation = useStoredCongregation();
 
   const { data } = useLiveQuery((q) =>
@@ -40,7 +41,8 @@ export function DoNotCallPdfExport() {
       })),
   ) as { data: DoNotCall[] | undefined };
 
-  const can_export = has_service_overseer || has_congregation_admin || is_super_admin;
+  const can_export =
+    has_service_overseer || has_congregation_admin || is_super_admin || has_territory_servant;
   const do_not_calls = (data ?? [])
     .filter((dnc) => dnc.congregation_id === congregation?.id)
     .sort(compareDoNotCalls);
