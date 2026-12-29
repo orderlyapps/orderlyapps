@@ -18,6 +18,7 @@ import { BlocksLayer } from "./components/layers/blocks-layer/BlocksLayer";
 import { useMapZoom } from "./context/mapZoomContext";
 import { DoNotCallSource } from "@amodeo/proclaimer/feature/map";
 import { DoNotCallAlert } from "@amodeo/proclaimer/feature/map";
+import { useDoNotCallLocationEditor } from "@amodeo/proclaimer/feature/map";
 import type { DoNotCall } from "@amodeo/proclaimer/feature/map";
 import { doNotCallCollection } from "@amodeo/proclaimer/feature/territory";
 import { usePermissions } from "@amodeo/proclaimer/feature/permission";
@@ -74,7 +75,12 @@ export function DoorToDoorContent() {
   const [presentAlert] = useIonAlert();
   const nahLocationEditor = useNotAtHomeLocationEditor();
   const rvLocationEditor = useReturnVisitLocationEditor();
-  const activeEditor = nahLocationEditor.isEditing ? nahLocationEditor : rvLocationEditor;
+  const dncLocationEditor = useDoNotCallLocationEditor();
+  const activeEditor = nahLocationEditor.isEditing
+    ? nahLocationEditor
+    : rvLocationEditor.isEditing
+      ? rvLocationEditor
+      : dncLocationEditor;
   const { zoomToRef } = useMapZoom();
   const { styleId } = useMapStyle();
   const { fabVisible } = useQuickLinks();
@@ -293,6 +299,15 @@ export function DoorToDoorContent() {
         selected={selectedDoNotCall}
         onDismiss={() => setSelectedDoNotCall(null)}
         onDelete={can_delete_do_not_call ? (id) => doNotCallCollection.delete(id) : undefined}
+        onEditLocation={
+          can_edit_map
+            ? () => {
+                if (selectedDoNotCall) {
+                  dncLocationEditor.startEditing(selectedDoNotCall);
+                }
+              }
+            : undefined
+        }
       />
       <NotAtHomeAlert
         selected={selectedNotAtHome}
