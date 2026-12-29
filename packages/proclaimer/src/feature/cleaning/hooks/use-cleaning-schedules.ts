@@ -11,10 +11,13 @@ import { cleanMajorCollection } from "../collections/clean-major.ts";
 import { cleanMinorCollection } from "../collections/clean-minor.ts";
 import type { CleanMajor } from "../schemas/clean-major.ts";
 import type { CleanMinor } from "../schemas/clean-minor.ts";
+import { eventCollection, type EventRow } from "@amodeo/proclaimer/feature/event";
+import { getWeekEventLabel } from "../utils/week-event-label.ts";
 
 export interface CleaningWeek {
   week_id: string;
   week_label: string;
+  event_label: string | null;
   major_group_id: string | null;
   minor_group_id: string | null;
 }
@@ -66,10 +69,19 @@ export function useCleaningSchedules() {
     [congregation_id],
   );
 
+  const { data: events } = useLiveQuery(
+    (q) =>
+      congregation_id
+        ? q.from({ e: eventCollection }).where(({ e }) => eq(e.congregation_id, congregation_id))
+        : undefined,
+    [congregation_id],
+  );
+
   const is_loading =
     major_entries === undefined ||
     minor_entries === undefined ||
     groups === undefined ||
+    events === undefined ||
     !permissions.is_loaded;
 
   const major_map = new Map(
@@ -94,11 +106,14 @@ export function useCleaningSchedules() {
   const end = getCleaningScheduleEnd(today, latest_week);
   const weeks: CleaningWeek[] = [];
 
+  const event_rows = (events as EventRow[] | undefined) ?? [];
+
   for (let d = start; d <= end; d = addWeeks(d, 1)) {
     const week_id = format(d, "yyyy-MM-dd");
     weeks.push({
       week_id,
       week_label: getTheocraticWeekLabel(week_id),
+      event_label: getWeekEventLabel(event_rows, week_id),
       major_group_id: major_map.get(week_id) ?? null,
       minor_group_id: minor_map.get(week_id) ?? null,
     });

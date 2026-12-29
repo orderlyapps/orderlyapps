@@ -6,12 +6,15 @@ import type { CleanMajor } from "../schemas/clean-major.ts";
 import type { CleanMinor } from "../schemas/clean-minor.ts";
 import { groupCollection } from "@amodeo/proclaimer/feature/group";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
+import { eventCollection, type EventRow } from "@amodeo/proclaimer/feature/event";
+import { getWeekEventLabel } from "../utils/week-event-label.ts";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import type { Group } from "@amodeo/proclaimer/feature/group";
 
 export type CleaningWeekData = {
   weekId: string;
   weekLabel: string;
+  eventLabel: string | null;
   majorGroupName: string | null;
   minorGroupName: string | null;
 };
@@ -62,8 +65,19 @@ export function useCleaningScheduleData(
     [congregation_id],
   );
 
+  const { data: events } = useLiveQuery(
+    (q) =>
+      congregation_id
+        ? q.from({ e: eventCollection }).where(({ e }) => eq(e.congregation_id, congregation_id))
+        : undefined,
+    [congregation_id],
+  );
+
   const isLoading = dateRange
-    ? major_entries === undefined || minor_entries === undefined || groups === undefined
+    ? major_entries === undefined ||
+      minor_entries === undefined ||
+      groups === undefined ||
+      events === undefined
     : false;
 
   const majorMap = new Map(
@@ -79,6 +93,7 @@ export function useCleaningScheduleData(
 
   const weeks: CleaningWeekData[] = [];
   if (dateRange) {
+    const event_rows = (events as EventRow[] | undefined) ?? [];
     let current = parseISO(dateRange.firstMonday);
     const end = parseISO(dateRange.lastMonday);
     while (current <= end) {
@@ -88,6 +103,7 @@ export function useCleaningScheduleData(
       weeks.push({
         weekId,
         weekLabel: getTheocraticWeekLabel(weekId, { format: "week-range-capital-case" }),
+        eventLabel: getWeekEventLabel(event_rows, weekId),
         majorGroupName: majorGroupId ? (groupMap.get(majorGroupId) ?? null) : null,
         minorGroupName: minorGroupId ? (groupMap.get(minorGroupId) ?? null) : null,
       });

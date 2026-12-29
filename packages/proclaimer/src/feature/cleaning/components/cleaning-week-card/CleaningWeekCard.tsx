@@ -30,7 +30,10 @@ export function CleaningWeekCard({
             node: (
               <IonItem lines="none">
                 <IonLabel>
-                  <Label color="medium">{week.week_label}</Label>
+                  <Label color="medium">
+                    {week.week_label}
+                    {week.event_label ? ` — ${week.event_label}` : ""}
+                  </Label>
                 </IonLabel>
               </IonItem>
             ),

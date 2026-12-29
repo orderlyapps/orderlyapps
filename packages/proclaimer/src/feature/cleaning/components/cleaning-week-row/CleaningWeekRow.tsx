@@ -12,6 +12,17 @@ interface CleaningWeekRowProps {
   on_minor_change: (week_id: string, group_id: string) => void;
 }
 
+function WeekLabel({ label, event_label }: { label: string; event_label: string | null }) {
+  return (
+    <p style={{ color: "var(--ion-text-color)", fontWeight: 600 }}>
+      {label}
+      {event_label && (
+        <span style={{ fontWeight: 400, color: "var(--ion-color-medium)" }}> — {event_label}</span>
+      )}
+    </p>
+  );
+}
+
 function AssignmentLine({ label, group_name }: { label: string; group_name: string | null }) {
   return (
     <div style={{ flex: 1, paddingTop: 2, fontSize: 13, color: "var(--ion-color-medium)" }}>
@@ -38,7 +49,7 @@ export function CleaningWeekRow({
       <>
         <IonItem lines="none" style={{ "--min-height": "44px" }}>
           <IonLabel>
-            <p style={{ color: "var(--ion-text-color)", fontWeight: 600 }}>{week.week_label}</p>
+            <WeekLabel label={week.week_label} event_label={week.event_label} />
           </IonLabel>
         </IonItem>
         <div style={{ display: "flex" }}>
@@ -67,7 +78,7 @@ export function CleaningWeekRow({
   return (
     <IonItem lines={is_last ? "none" : "inset"} style={{ "--min-height": "52px" }}>
       <IonLabel style={{ marginBlock: 8 }}>
-        <p style={{ color: "var(--ion-text-color)", fontWeight: 600 }}>{week.week_label}</p>
+        <WeekLabel label={week.week_label} event_label={week.event_label} />
         <div style={{ display: "flex", gap: 16 }}>
           <AssignmentLine label="Thorough" group_name={major_name} />
           <AssignmentLine label="Light" group_name={minor_name} />

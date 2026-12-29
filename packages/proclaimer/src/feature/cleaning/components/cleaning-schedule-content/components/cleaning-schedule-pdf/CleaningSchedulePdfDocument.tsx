@@ -146,7 +146,10 @@ export function CleaningSchedulePdfDocument({
                   </View>
                 )}
                 <View style={styles.row}>
-                  <Text style={styles.weekCell}>{week.weekLabel}</Text>
+                  <Text style={styles.weekCell}>
+                    {week.weekLabel}
+                    {week.eventLabel ? ` — ${week.eventLabel}` : ""}
+                  </Text>
                   <Text style={styles.groupCell}>{week.majorGroupName ?? "—"}</Text>
                   <Text style={styles.groupCell}>{week.minorGroupName ?? "—"}</Text>
                 </View>
