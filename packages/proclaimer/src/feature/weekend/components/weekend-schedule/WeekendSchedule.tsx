@@ -41,6 +41,7 @@ import {
 import { buildWeekendAssignmentMessages } from "../../utils/weekend-assignment-messages.ts";
 import { CircuitVisitBanner } from "./components/event-banners/circuit-visit-banner/CircuitVisitBanner.tsx";
 import { WeekendMeetingReplacementBanner } from "./components/event-banners/weekend-meeting-replacement-banner/WeekendMeetingReplacementBanner.tsx";
+import { useMemorialEvent, MemorialBanner } from "@amodeo/proclaimer/feature/event";
 
 const WEEKEND_ASSIGNMENT_IDS: ReadonlySet<string> = new Set(["chairman", "reader"]);
 
@@ -112,6 +113,7 @@ export function WeekendSchedule({ week_id }: { week_id: string }) {
   const { event: circuit_assembly_event, is_loading: assembly_loading } =
     useCircuitAssemblyEvent(week_id);
   const { event: convention_event, is_loading: convention_loading } = useConventionEvent(week_id);
+  const { event: memorial_event, is_loading: memorial_loading } = useMemorialEvent(week_id);
 
   // A circuit assembly or convention replaces the weekend meeting; a circuit
   // visit only supplies the talk theme, and is ignored when the meeting is
@@ -171,7 +173,8 @@ export function WeekendSchedule({ week_id }: { week_id: string }) {
     allCongregations === undefined ||
     visit_loading ||
     assembly_loading ||
-    convention_loading;
+    convention_loading ||
+    memorial_loading;
 
   return (
     <>
@@ -183,6 +186,7 @@ export function WeekendSchedule({ week_id }: { week_id: string }) {
           title={replacement_event.type === "circuit_assembly" ? "Circuit Assembly" : "Convention"}
         />
       )}
+      <MemorialBanner event={memorial_event} />
 
       {is_loading ? (
         <MeetingProgramLoading />

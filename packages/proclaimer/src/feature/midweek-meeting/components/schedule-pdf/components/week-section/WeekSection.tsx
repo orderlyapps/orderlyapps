@@ -3,6 +3,11 @@ import { MidweekPdfAssignmentRow } from "../midweek-pdf-assignment-row/MidweekPd
 import { SecondSchoolSection } from "../second-school-section/SecondSchoolSection.tsx";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import { getPublisherDisplayNameOrEmpty } from "../../../../utils/get-publisher-display-name-or-empty.ts";
+import {
+  CircuitVisitPdfBanner,
+  MemorialPdfBanner,
+  isMemorialOnMidweek,
+} from "@amodeo/proclaimer/feature/event";
 import type { WeekScheduleData } from "../../hooks/use-midweek-meeting-schedule-data.ts";
 
 const styles = StyleSheet.create({
@@ -15,8 +20,12 @@ const styles = StyleSheet.create({
   weekDate: {
     fontSize: 10,
     fontWeight: "bold",
-    marginBottom: 1,
     color: "#333",
+  },
+  weekHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 1,
   },
   section: {
     marginBottom: 0,
@@ -50,16 +59,32 @@ export function WeekSection({
     .map((e) => (e.type === "circuit_assembly" ? "Circuit Assembly" : "Convention"));
   const meetingReplaced = eventLabels.length > 0;
 
+  // A memorial held on a weekday replaces the assignment rows with a notice;
+  // weekend-date memorials belong to the weekend schedule PDF instead.
+  const memorialEvent = week.events.find((e) => isMemorialOnMidweek(e));
+  const showAssignments = !meetingReplaced && !memorialEvent;
+  const visitEvent = week.events.find((e) => e.type === "circuit_visit");
+
   return (
     <View style={styles.weekSection} wrap={false}>
-      <Text style={styles.weekDate}>{dateLabel}</Text>
+      <View style={styles.weekHeaderRow}>
+        <Text style={styles.weekDate}>{dateLabel}</Text>
+        {visitEvent && (
+          <CircuitVisitPdfBanner
+            overseer_name={week.circuitVisitOverseerName}
+            theme={visitEvent.details?.midweek_theme}
+          />
+        )}
+      </View>
 
-      {meetingReplaced ? (
+      {meetingReplaced && (
         <Text style={styles.eventBanner}>
           {eventLabels.join(" & ")}
           {"\n"}No midweek meeting this week
         </Text>
-      ) : (
+      )}
+      {memorialEvent && <MemorialPdfBanner event={memorialEvent} />}
+      {showAssignments && meetingData && (
         <>
           <View style={styles.section}>
             <MidweekPdfAssignmentRow

@@ -10,6 +10,12 @@ export type {
 } from "./components/event-form-fields/types.ts";
 export { useEventEdit } from "./hooks/use-event-edit.ts";
 export type { EventFormState } from "./hooks/use-event-edit.ts";
+export { useMemorialEvent } from "./hooks/use-memorial-event.ts";
+export { MemorialBanner } from "./components/memorial-banner/MemorialBanner.tsx";
+export { MemorialPdfBanner } from "./components/memorial-pdf-banner/MemorialPdfBanner.tsx";
+export { CircuitVisitPdfBanner } from "./components/circuit-visit-pdf-banner/CircuitVisitPdfBanner.tsx";
+export { isMemorialOnMidweek, isMemorialOnWeekend } from "./utils/memorial.ts";
+export { circuitVisitOverseerName } from "./utils/circuit-visit.ts";
 export { groupEventsByMonth } from "./utils/groupEventsByMonth.ts";
 export type { MonthGroup } from "./utils/groupEventsByMonth.ts";
 export { EventEditor } from "./components/event-editor/EventEditor.tsx";

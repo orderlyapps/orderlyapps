@@ -8,7 +8,11 @@ import {
   useStoredCongregation,
 } from "@amodeo/proclaimer/feature/congregation";
 import { outlineCollection } from "../collections/outline.ts";
-import { eventCollection, type EventRow } from "@amodeo/proclaimer/feature/event";
+import {
+  circuitVisitOverseerName,
+  eventCollection,
+  type EventRow,
+} from "@amodeo/proclaimer/feature/event";
 import { getPublisherDisplayName } from "@amodeo/proclaimer/feature/publisher";
 import { getTheocraticWeekLabel } from "@amodeo/proclaimer/util/date/getTheocraticWeekLabel";
 import type { SpeakerAssignment } from "../schemas/speaker-assignment.ts";
@@ -31,7 +35,8 @@ export type SpeakerWeekData = {
   readonly chairman_name: string | null;
   readonly reader_name: string | null;
   readonly outgoing_speakers: OutgoingSpeaker[];
-  readonly events: { type: string }[];
+  readonly events: EventRow[];
+  readonly circuit_visit_overseer_name: string | null;
 };
 
 export function useSpeakerScheduleData(
@@ -105,6 +110,7 @@ export function useSpeakerScheduleData(
 
   const all_speaker_assignments = (speaker_assignments as SpeakerAssignment[] | undefined) ?? [];
   const all_weekend_assignments = (weekend_assignments as WeekendAssignment[] | undefined) ?? [];
+  const publisher_list = [...publisherMap.values()];
 
   const weeks: SpeakerWeekData[] = [];
   let current = parseISO(dateRange.firstMonday);
@@ -161,9 +167,10 @@ export function useSpeakerScheduleData(
       };
     });
 
-    const weekEvents = ((events as EventRow[] | undefined) ?? [])
-      .filter((e) => isEventInWeek(e, week_id))
-      .map((e) => ({ type: e.type }));
+    const weekEvents = ((events as EventRow[] | undefined) ?? []).filter(
+      (e) => e.congregation_id === congregation_id && isEventInWeek(e, week_id),
+    );
+    const visitEvent = weekEvents.find((e) => e.type === "circuit_visit");
 
     weeks.push({
       week_id,
@@ -175,6 +182,9 @@ export function useSpeakerScheduleData(
       reader_name,
       outgoing_speakers,
       events: weekEvents,
+      circuit_visit_overseer_name: visitEvent
+        ? (circuitVisitOverseerName(visitEvent, publisher_list) ?? null)
+        : null,
     });
 
     current = addWeeks(current, 1);

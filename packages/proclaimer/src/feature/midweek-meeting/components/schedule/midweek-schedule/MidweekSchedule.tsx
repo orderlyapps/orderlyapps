@@ -31,6 +31,7 @@ import { buildMeetingProgram } from "../../../utils/build-meeting-program.ts";
 import { useCircuitVisitEvent } from "../../../hooks/use-circuit-visit-event.ts";
 import { useCircuitAssemblyEvent } from "../../../hooks/use-circuit-assembly-event.ts";
 import { useConventionEvent } from "../../../hooks/use-convention-event.ts";
+import { useMemorialEvent, MemorialBanner } from "@amodeo/proclaimer/feature/event";
 
 const ASSIGNMENT_IDS: ReadonlySet<string> = new Set(midweekMeetingAssignmentIds);
 
@@ -69,6 +70,7 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
   const { event: circuit_assembly_event, is_loading: assembly_loading } =
     useCircuitAssemblyEvent(week_id);
   const { event: convention_event, is_loading: convention_loading } = useConventionEvent(week_id);
+  const { event: memorial_event, is_loading: memorial_loading } = useMemorialEvent(week_id);
   const meeting_replaced = Boolean(circuit_assembly_event || convention_event);
 
   const midweek_theme = circuit_visit_event?.details?.midweek_theme ?? "";
@@ -109,7 +111,8 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
     publishers === undefined ||
     events_loading ||
     assembly_loading ||
-    convention_loading;
+    convention_loading ||
+    memorial_loading;
 
   return (
     <>
@@ -117,6 +120,7 @@ export function MidweekSchedule({ week_id, base_path }: MidweekScheduleProps) {
       <CircuitVisitBanner event={circuit_visit_event} overseer_name={overseer_name} />
       <CircuitAssemblyBanner event={circuit_assembly_event} />
       <ConventionBanner event={convention_event} />
+      <MemorialBanner event={memorial_event} />
 
       {is_loading ? (
         <MeetingProgramLoading />

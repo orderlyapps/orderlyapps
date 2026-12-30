@@ -23,7 +23,9 @@ type SecondSchoolSectionProps = {
 };
 
 export function SecondSchoolSection({ week, highlightPublisherId }: SecondSchoolSectionProps) {
-  const { meetingData, assignments } = week;
+  const { assignments } = week;
+  const meetingData = week.meetingData;
+  if (!meetingData) return null;
 
   return (
     <View style={styles.section}>

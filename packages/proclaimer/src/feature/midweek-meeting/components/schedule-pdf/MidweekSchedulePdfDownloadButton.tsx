@@ -124,6 +124,7 @@ export function MidweekSchedulePdfDownloadButton({
             label="Select Month"
             value={selected_month ? selected_month.firstMonday.substring(0, 7) : undefined}
             on_value_change={set_selected_month}
+            months_in_future={3}
           />
 
           <Space />

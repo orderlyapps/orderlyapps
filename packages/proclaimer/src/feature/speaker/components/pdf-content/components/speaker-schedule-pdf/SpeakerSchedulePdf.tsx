@@ -1,5 +1,10 @@
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { format, parseISO } from "date-fns";
+import {
+  CircuitVisitPdfBanner,
+  MemorialPdfBanner,
+  isMemorialOnWeekend,
+} from "@amodeo/proclaimer/feature/event";
 import type { SpeakerWeekData } from "../../../../hooks/use-speaker-schedule-data.ts";
 
 const styles = StyleSheet.create({
@@ -51,7 +56,7 @@ const styles = StyleSheet.create({
     color: "#333",
   },
   outlineCell: {
-    width: "75%",
+    flex: 1,
     fontSize: 13,
     color: "#666",
     fontWeight: "normal",
@@ -171,6 +176,13 @@ export function SpeakerSchedulePdf({ weeks, isLoading, dateRange }: SpeakerSched
               .map((e) => (e.type === "circuit_assembly" ? "Circuit Assembly" : "Convention"));
             const meetingReplaced = eventLabels.length > 0;
 
+            // A memorial held on a weekend date replaces the assignment
+            // details with a notice; weekday memorials belong to the
+            // midweek schedule PDF instead.
+            const memorialEvent = week.events.find((e) => isMemorialOnWeekend(e));
+            const showDetails = !meetingReplaced && !memorialEvent;
+            const visitEvent = week.events.find((e) => e.type === "circuit_visit");
+
             return (
               <View key={week.week_id}>
                 {showDivider && (
@@ -186,16 +198,24 @@ export function SpeakerSchedulePdf({ weeks, isLoading, dateRange }: SpeakerSched
                 )}
                 <View style={styles.weekLabelRow}>
                   <Text style={styles.weekLabelCell}>{week.week_label}</Text>
+                  {visitEvent && (
+                    <CircuitVisitPdfBanner
+                      overseer_name={week.circuit_visit_overseer_name}
+                      theme={visitEvent.details?.weekend_theme}
+                    />
+                  )}
                   {week.outline_theme && (
                     <Text style={styles.outlineCell}>{week.outline_theme}</Text>
                   )}
                 </View>
-                {meetingReplaced ? (
+                {meetingReplaced && (
                   <Text style={styles.eventBanner}>
                     {eventLabels.join(" & ")}
                     {"\n"}No weekend meeting this week
                   </Text>
-                ) : (
+                )}
+                {memorialEvent && <MemorialPdfBanner event={memorialEvent} />}
+                {showDetails && (
                   <View style={styles.columnsRow}>
                     <View style={styles.leftColumn}>
                       <Text style={styles.detailRow}>

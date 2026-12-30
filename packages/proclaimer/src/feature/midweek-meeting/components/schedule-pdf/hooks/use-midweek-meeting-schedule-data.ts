@@ -1,18 +1,24 @@
 import { and, gte, lte, eq, useLiveQuery } from "@tanstack/react-db";
-import { format } from "date-fns";
+import { addDays, format, parseISO } from "date-fns";
 import { midweekMeetingDataCollection } from "../../../collections/midweek-meeting-data.ts";
 import { midweekMeetingAssignmentCollection } from "../../../collections/midweek-meeting-assignment.ts";
 import { publisherCollection, type Publisher } from "@amodeo/proclaimer/feature/publisher";
 import { useStoredCongregation } from "@amodeo/proclaimer/feature/congregation";
-import { eventCollection, type EventRow } from "@amodeo/proclaimer/feature/event";
+import {
+  circuitVisitOverseerName,
+  eventCollection,
+  isMemorialOnMidweek,
+  type EventRow,
+} from "@amodeo/proclaimer/feature/event";
 import type { MidweekMeetingData } from "../../../schemas/midweek-meeting-data.ts";
 import type { MidweekMeetingAssignment } from "../../../schemas/midweek-meeting-assignment.ts";
 
 export type WeekScheduleData = {
   weekId: string;
-  meetingData: MidweekMeetingData;
+  meetingData: MidweekMeetingData | null;
   assignments: Map<string, Publisher | undefined>;
-  events: { type: string }[];
+  events: EventRow[];
+  circuitVisitOverseerName?: string;
 };
 
 export function useMidweekMeetingScheduleData(
@@ -56,6 +62,10 @@ export function useMidweekMeetingScheduleData(
 
   const { data: events } = useLiveQuery((q) => q.from({ e: eventCollection }));
 
+  // Events are stored per congregation; only this congregation's events
+  // should affect the schedule.
+  const scopedEvents = (events ?? []).filter((e) => e.congregation_id === congregation_id);
+
   const publisherMap = new Map<string, Publisher>();
   for (const publisher of publishers ?? []) {
     if (publisher.id) publisherMap.set(publisher.id, publisher);
@@ -78,9 +88,7 @@ export function useMidweekMeetingScheduleData(
       assignmentMap.set(assignment.assignment_id, publisher);
     }
 
-    const weekEvents = (events ?? [])
-      .filter((e) => isEventInWeek(e, meeting.week_id))
-      .map((e) => ({ type: e.type }));
+    const weekEvents = scopedEvents.filter((e) => isEventInWeek(e, meeting.week_id));
 
     weeks.push({
       weekId: meeting.week_id,
@@ -88,6 +96,37 @@ export function useMidweekMeetingScheduleData(
       assignments: assignmentMap,
       events: weekEvents,
     });
+  }
+
+  // Weeks with a weekday memorial have no meeting data row, but the PDF
+  // still shows the week with a memorial notice instead of assignments.
+  if (dateRange) {
+    const weekIds = new Set(weeks.map((w) => w.weekId));
+    const allEvents = scopedEvents;
+    for (
+      let weekId = dateRange.firstMonday;
+      weekId <= dateRange.lastMonday;
+      weekId = format(addDays(parseISO(weekId), 7), "yyyy-MM-dd")
+    ) {
+      if (weekIds.has(weekId)) continue;
+      const weekEvents = allEvents.filter((e) => isEventInWeek(e, weekId));
+      if (weekEvents.some(isMemorialOnMidweek)) {
+        weeks.push({
+          weekId,
+          meetingData: null,
+          assignments: new Map(),
+          events: weekEvents,
+        });
+      }
+    }
+  }
+
+  const publisherList = [...publisherMap.values()];
+  for (const week of weeks) {
+    const visitEvent = week.events.find((e) => e.type === "circuit_visit");
+    week.circuitVisitOverseerName = visitEvent
+      ? circuitVisitOverseerName(visitEvent, publisherList)
+      : undefined;
   }
 
   weeks.sort((a, b) => a.weekId.localeCompare(b.weekId));
