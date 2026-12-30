@@ -34,7 +34,6 @@ export function TimePicker({
   const [hour, set_hour] = useState(12);
   const [minute, set_minute] = useState(0);
   const [period, set_period] = useState<"AM" | "PM">("AM");
-  const [picker_id] = useState(() => `time-picker-${crypto.randomUUID()}`);
   const minutes = minute_step === 1 ? MINUTES_1 : MINUTES_5;
 
   function handle_open() {
@@ -60,49 +59,56 @@ export function TimePicker({
 
   return (
     <IonModal
-      id={picker_id}
+      className="time-picker-modal"
       isOpen={is_open}
       onWillPresent={handle_open}
       onDidDismiss={on_close}
       breakpoints={[0, 1]}
       initialBreakpoint={1}
     >
-      <IonHeader>
-        <IonToolbar>
-          <IonButtons slot="start">
-            <IonButton onClick={on_close}>Cancel</IonButton>
-          </IonButtons>
-          <IonButtons slot="end">
-            <IonButton onClick={handle_confirm}>Done</IonButton>
-          </IonButtons>
-        </IonToolbar>
-      </IonHeader>
-      <IonPicker>
-        <IonPickerColumn value={hour} onIonChange={(e) => set_hour(e.detail.value as number)}>
-          {HOURS.map((h) => (
-            <IonPickerColumnOption key={h} value={h}>
-              {h}
-            </IonPickerColumnOption>
-          ))}
-        </IonPickerColumn>
-        <IonPickerColumn value={minute} onIonChange={(e) => set_minute(e.detail.value as number)}>
-          {minutes.map((m) => (
-            <IonPickerColumnOption key={m} value={m}>
-              {String(m).padStart(2, "0")}
-            </IonPickerColumnOption>
-          ))}
-        </IonPickerColumn>
-        <IonPickerColumn
-          value={period}
-          onIonChange={(e) => set_period(e.detail.value as "AM" | "PM")}
-        >
-          {PERIODS.map((p) => (
-            <IonPickerColumnOption key={p} value={p}>
-              {p}
-            </IonPickerColumnOption>
-          ))}
-        </IonPickerColumn>
-      </IonPicker>
+      <div className="time-picker-sheet">
+        <IonHeader>
+          <IonToolbar>
+            <IonButtons slot="start">
+              <IonButton onClick={on_close}>Cancel</IonButton>
+            </IonButtons>
+            <IonButtons slot="end">
+              <IonButton onClick={handle_confirm}>Done</IonButton>
+            </IonButtons>
+          </IonToolbar>
+        </IonHeader>
+        <div className="time-picker-content">
+          <IonPicker>
+            <IonPickerColumn value={hour} onIonChange={(e) => set_hour(e.detail.value as number)}>
+              {HOURS.map((h) => (
+                <IonPickerColumnOption key={h} value={h}>
+                  {h}
+                </IonPickerColumnOption>
+              ))}
+            </IonPickerColumn>
+            <IonPickerColumn
+              value={minute}
+              onIonChange={(e) => set_minute(e.detail.value as number)}
+            >
+              {minutes.map((m) => (
+                <IonPickerColumnOption key={m} value={m}>
+                  {String(m).padStart(2, "0")}
+                </IonPickerColumnOption>
+              ))}
+            </IonPickerColumn>
+            <IonPickerColumn
+              value={period}
+              onIonChange={(e) => set_period(e.detail.value as "AM" | "PM")}
+            >
+              {PERIODS.map((p) => (
+                <IonPickerColumnOption key={p} value={p}>
+                  {p}
+                </IonPickerColumnOption>
+              ))}
+            </IonPickerColumn>
+          </IonPicker>
+        </div>
+      </div>
     </IonModal>
   );
 }
